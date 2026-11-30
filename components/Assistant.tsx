@@ -367,6 +367,7 @@ function AnswerBubble({ msg, onOpenPage }: { msg: Msg; onOpenPage: (n: number) =
               {inr(calc.gross)} gross − {inr(calc.deducted)} {(calc.deductedKinds ?? []).join(" + ").replaceAll("_", " ")}
             </p>
           )}
+          {calc.warning && <p className="mt-2 rounded-lg bg-amber-500/15 px-3 py-2 text-xs font-semibold text-amber-200">⚠ {calc.warning}</p>}
           <p className="mt-1 text-xs text-slate-300">
             {calc.operation} of {calc.count} figure{calc.count === 1 ? "" : "s"} ({calc.kinds.join(", ").replaceAll("_", " ") || "all kinds"}
             {calc.keywords.length ? `; labels with "${calc.keywords.join('", "')}"` : ""}

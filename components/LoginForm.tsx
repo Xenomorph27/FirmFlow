@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { call } from "@/lib/client";
 import { buttonClass, inputClass } from "./ui";
+import SpotlightCard from "./reactbits/SpotlightCard";
 
 type Demo = { name: string; email: string; role: string; roleLabel: string };
 
@@ -32,7 +33,7 @@ export function LoginForm({ demo }: { demo: Demo[] }) {
   }
 
   return (
-    <div className="rounded-3xl border border-slate-200 bg-white p-7 shadow-2xl shadow-slate-900/10 sm:p-8">
+    <SpotlightCard theme="light" spotlightColor="#6366f1" intensity={0.16} className="border border-slate-200 !p-7 shadow-2xl shadow-slate-900/10 sm:!p-8">
       <h2 className="text-2xl font-extrabold tracking-tight">Sign in</h2>
       <form onSubmit={signIn} className="mt-6 space-y-4">
         <label className="block text-sm font-medium">
@@ -90,6 +91,6 @@ export function LoginForm({ demo }: { demo: Demo[] }) {
           <p className="mt-3 text-xs text-slate-500">Click an account to fill the form, then Sign in.</p>
         </div>
       )}
-    </div>
+    </SpotlightCard>
   );
 }

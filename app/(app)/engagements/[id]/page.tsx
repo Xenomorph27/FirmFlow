@@ -8,6 +8,7 @@ import { people } from "@/lib/queries";
 import { listDocuments } from "@/lib/documents";
 import { ENGAGEMENT_STATUS, EVENT_LABEL, daysUntil, fmtDate, fmtTime, inr } from "@/lib/format";
 import { Badge, Card, CardTitle, Empty, Eyebrow } from "@/components/ui";
+import { SpotCard } from "@/components/effects";
 import { Conversation, DocumentsPanel, InvoicePanel, StagePanel, TaskList } from "@/components/engagement";
 
 export default async function EngagementPage({ params }: { params: Promise<{ id: string }> }) {
@@ -65,10 +66,10 @@ export default async function EngagementPage({ params }: { params: Promise<{ id:
             ["Deadline", `${fmtDate(e.deadline)}${e.status !== "approved" && d < 0 ? ` · ${-d}d overdue` : ""}`],
             ["Fee", inr(e.fee)],
           ].map(([k, v]) => (
-            <div key={k} className="rounded-xl border border-slate-200 bg-white/80 px-4 py-3">
+            <SpotCard key={k} className="!rounded-xl px-4 py-3">
               <dt className="font-mono text-[11px] uppercase tracking-wider text-slate-500">{k}</dt>
               <dd className={`mt-1 font-bold ${k === "Deadline" && d < 0 && e.status !== "approved" ? "text-rose-700" : ""}`}>{v}</dd>
-            </div>
+            </SpotCard>
           ))}
         </dl>
         {e.instructions && (

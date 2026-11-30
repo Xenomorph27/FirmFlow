@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { initials, type Tone } from "@/lib/format";
+import { SpotCard } from "./effects";
 
 /** Small building blocks shared by every page (server-safe). */
 
@@ -60,7 +61,9 @@ export function PageHeader({
   );
 }
 
-export function Card({ children, className = "" }: { children: ReactNode; className?: string }) {
+/** White panel. `spotlight` adds the cursor-following glow from the website. */
+export function Card({ children, className = "", spotlight = false }: { children: ReactNode; className?: string; spotlight?: boolean }) {
+  if (spotlight) return <SpotCard className={className}>{children}</SpotCard>;
   return <div className={`rounded-2xl border border-slate-200 bg-white shadow-sm ${className}`}>{children}</div>;
 }
 

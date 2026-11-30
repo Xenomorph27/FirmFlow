@@ -1,7 +1,14 @@
 import "server-only";
 import { db } from "../db";
 import { chatJson, AiUnavailable } from "../ai/provider";
-import { applyPatterns, learnPatterns, sameAmounts, splitLines, type Patterns } from "./lines";
+import { applyPatterns, learnPatterns, sameAmounts, signaturesOf, splitLines, type Patterns } from "./lines";
+
+/** Stored per document: learned patterns plus every line shape seen on the model-read pages. */
+type Layout = { p: Patterns; s: string[] };
+const readLayout = (json: string): Layout => {
+  const v = JSON.parse(json || "{}") as Partial<Layout>;
+  return { p: v.p ?? {}, s: v.s ?? [] };
+};
 
 /**
  * Background indexer: turns each page into rows of figures (doc_items) and facts (doc_facts).
@@ -103,7 +110,14 @@ async function loop() {
         db().prepare("UPDATE documents SET error = ? WHERE id = ?").run(e.message, doc.id);
         return;
       }
-      throw e;
+      // Anything else: mark this page failed so one bad page can't block every later upload.
+      console.error("FirmFlow indexer:", e);
+      db()
+        .prepare(
+          `UPDATE doc_pages SET status = 'failed', error = ? WHERE doc_id = ? AND page_no =
+             (SELECT MIN(page_no) FROM doc_pages WHERE doc_id = ? AND status = 'pending')`,
+        )
+        .run(String((e as Error)?.message ?? e).slice(0, 300), doc.id, doc.id);
     }
     finishIfDone(doc.id);
   }
@@ -122,23 +136,28 @@ async function step(doc: DocState) {
     const rows = await modelRead(doc.id, page.page_no, page.text);
     if (page.page_no === 1) {
       const patterns = learnPatterns(page.text, rows);
+      const layout: Layout = { p: patterns, s: signaturesOf(page.text) };
       db()
         .prepare("UPDATE documents SET patterns = ?, pattern_state = ? WHERE id = ?")
-        .run(JSON.stringify(patterns), Object.keys(patterns).length ? "learning" : "off", doc.id);
+        .run(JSON.stringify(layout), Object.keys(patterns).length ? "learning" : "off", doc.id);
     } else {
-      const patterns = JSON.parse(doc.patterns || "{}") as Patterns;
-      const predicted = applyPatterns(page.text, patterns);
+      const layout = readLayout(doc.patterns);
+      const predicted = applyPatterns(page.text, layout.p);
       const ok = predicted !== null && sameAmounts(predicted, rows) && rows.length > 0;
-      db().prepare("UPDATE documents SET pattern_state = ? WHERE id = ?").run(ok ? "verified" : "off", doc.id);
-      if (ok) alignKinds(doc.id, page.page_no, page.text, patterns);
+      layout.s = [...new Set([...layout.s, ...signaturesOf(page.text)])];
+      db()
+        .prepare("UPDATE documents SET patterns = ?, pattern_state = ? WHERE id = ?")
+        .run(JSON.stringify(layout), ok ? "verified" : "off", doc.id);
+      if (ok) alignKinds(doc.id, page.page_no, page.text, layout.p);
     }
     return;
   }
 
   // 3. Fast path with the confirmed layout, falling back to the model per page.
   if (doc.pattern_state === "verified") {
-    const patterns = JSON.parse(doc.patterns) as Patterns;
-    const rows = applyPatterns(page.text, patterns);
+    const layout = readLayout(doc.patterns);
+    const patterns = layout.p;
+    const rows = applyPatterns(page.text, patterns, new Set(layout.s));
     if (rows) {
       saveRows(doc.id, page.page_no, rows, [], "layout");
       return;

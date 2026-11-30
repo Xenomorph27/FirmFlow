@@ -22,6 +22,8 @@ export type Calc = {
   /** Set when charges/taxes etc. were deducted from the sum: the gross, the amount deducted and its kinds. */
   /** "losses only" / "gains only" when the question was about one side. */
   scope?: string;
+  /** Plain-language caveat when figures elsewhere weren't counted, or pages couldn't be read. */
+  warning?: string;
   gross?: number;
   deducted?: number;
   deductedKinds?: string[];
@@ -99,7 +101,7 @@ Output JSON only.`,
     plan.subtract_kinds = ["charge", "tax", ...(/discount/i.test(question) ? ["discount"] : [])].filter((k) => present.has(k));
   }
 
-  if (plan.type === "calculate" && items.length) return calculate(question, plan, items);
+  if (plan.type === "calculate" && items.length) return calculate(docId, question, plan, items);
   return lookup(docId, question, plan, facts);
 }
 
@@ -118,7 +120,7 @@ function inventory(items: Item[], facts: { field: string }[]): string {
 
 // ---------------------------------------------------------------- calculation
 
-async function calculate(question: string, plan: Plan, items: Item[]): Promise<Answer> {
+async function calculate(docId: number, question: string, plan: Plan, items: Item[]): Promise<Answer> {
   const kinds = plan.kinds.filter((k) => k !== "subtotal" && k !== "total");
   const has = (s: string, words: string[]) => words.some((w) => w && s.toLowerCase().includes(w.toLowerCase()));
   // Questions about one side only ("biggest loss", "how many losing trades", "total losses") use only those rows.
@@ -160,6 +162,7 @@ async function calculate(question: string, plan: Plan, items: Item[]): Promise<A
     : op === "max" ? Math.max(...amounts)
     : op === "min" ? Math.min(...amounts)
     : sum;
+  const warning = coverageWarning(docId, kinds, plan.label_keywords.length > 0);
   const calc: Calc = {
     operation: op,
     value: round2(value),
@@ -169,6 +172,7 @@ async function calculate(question: string, plan: Plan, items: Item[]): Promise<A
     kinds,
     keywords: plan.label_keywords,
     ...(side ? { scope: `${side} only` } : {}),
+    ...(warning ? { warning } : {}),
     ...(deductRows.length ? { gross: round2(gross), deducted: round2(deducted), deductedKinds: deductKinds } : {}),
   };
   const sources = [...new Set([...rows, ...deductRows].map((r) => r.page_no))].sort((a, b) => a - b);
@@ -223,6 +227,7 @@ ${extra.join("\n")}
 
 Totals printed in the document:
 ${stated.join("\n") || "- none"}
+${warning ? `\nCAVEAT (must be mentioned in the answer): ${warning}\n` : ""}
 
 Rows used (first 40):
 ${sample.join("\n")}`,
@@ -326,3 +331,30 @@ async function lookup(
 }
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
+
+const ROW_KINDS = ["line_item", "profit_loss", "income", "expense"];
+
+/**
+ * Warns when a whole-document calculation may be incomplete: row-type figures of
+ * another kind that weren't counted (the model labelled some rows differently),
+ * or pages that couldn't be read at all.
+ */
+function coverageWarning(docId: number, kinds: string[], filtered: boolean): string {
+  const notes: string[] = [];
+  if (!filtered && kinds.some((k) => ROW_KINDS.includes(k))) {
+    const others = db()
+      .prepare(
+        `SELECT kind, COUNT(*) AS n, GROUP_CONCAT(DISTINCT page_no) AS pages FROM doc_items
+         WHERE doc_id = ? AND kind IN ('line_item','profit_loss','income','expense') GROUP BY kind`,
+      )
+      .all(docId) as { kind: string; n: number; pages: string }[];
+    for (const o of others.filter((o) => !kinds.includes(o.kind))) {
+      notes.push(`${o.n} ${o.kind.replace("_", " ")} figure${o.n === 1 ? "" : "s"} on p. ${o.pages} ${o.n === 1 ? "was" : "were"} not counted`);
+    }
+  }
+  const failed = db()
+    .prepare("SELECT GROUP_CONCAT(page_no) AS pages, COUNT(*) AS n FROM doc_pages WHERE doc_id = ? AND status = 'failed'")
+    .get(docId) as { pages: string | null; n: number };
+  if (failed.n) notes.push(`p. ${failed.pages} couldn't be read, so ${failed.n === 1 ? "its" : "their"} figures are missing`);
+  return notes.length ? `Check before relying on this: ${notes.join("; ")}.` : "";
+}

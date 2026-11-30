@@ -82,6 +82,9 @@ export const hasMoney = (line: Line) => line.nums.some((n) => n.money);
 export type Pattern = { kind: string; posFromEnd: number };
 export type Patterns = Record<string, Pattern>;
 
+/** Signatures of every line on a page (used to remember shapes seen on the model-read pages). */
+export const signaturesOf = (pageText: string) => splitLines(pageText).map((l) => l.signature);
+
 /**
  * Learns patterns from one page the model has already read: each figure the
  * model reported is matched back to the line and number it came from.
@@ -119,12 +122,15 @@ export type PatternItem = { kind: string; label: string; amount: number; date: s
  * line no pattern explains, or when its rows don't add up to a subtotal printed
  * on the page; such pages go to the model instead.
  */
-export function applyPatterns(pageText: string, patterns: Patterns): PatternItem[] | null {
+export function applyPatterns(pageText: string, patterns: Patterns, seen?: Set<string>): PatternItem[] | null {
   const out: PatternItem[] = [];
   for (const line of splitLines(pageText)) {
     const p = patterns[line.signature];
     if (!p) {
+      // Any money line, or any numeric line whose shape never appeared on the model-read pages,
+      // might hold a figure: let the model read this page.
       if (hasMoney(line)) return null;
+      if (line.nums.length && seen && !seen.has(line.signature)) return null;
       continue;
     }
     const n = line.nums[line.nums.length - 1 - p.posFromEnd];

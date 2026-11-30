@@ -81,7 +81,7 @@ export default async function Dashboard() {
         </Card>
 
         <div className="space-y-6">
-          <Card>
+          <Card spotlight>
             <CardTitle>Overdue</CardTitle>
             {overdue.length === 0 ? (
               <Empty>No overdue tasks.</Empty>
@@ -101,7 +101,7 @@ export default async function Dashboard() {
             )}
           </Card>
 
-          <Card>
+          <Card spotlight>
             <CardTitle>Ready to bill</CardTitle>
             {bill.length === 0 ? (
               <Empty>No approved engagements yet.</Empty>
