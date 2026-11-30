@@ -106,3 +106,28 @@ export const buttonClass = {
     "inline-flex items-center justify-center gap-2 rounded-lg bg-emerald-600 px-3.5 py-2 text-sm font-semibold text-white transition hover:bg-emerald-700 active:scale-[0.98] disabled:opacity-50",
   red: "inline-flex items-center justify-center gap-2 rounded-lg border border-rose-300 bg-white px-3.5 py-2 text-sm font-semibold text-rose-700 transition hover:bg-rose-50 active:scale-[0.98] disabled:opacity-50",
 };
+
+/** Row of filter tabs rendered as links (server-safe). */
+export function Tabs({ tabs, active }: { tabs: { href: string; label: string; count?: number; key: string }[]; active: string }) {
+  return (
+    <nav aria-label="Filters" className="flex flex-wrap gap-1 rounded-xl border border-slate-200 bg-white p-1 shadow-sm">
+      {tabs.map((t) => (
+        <a
+          key={t.key}
+          href={t.href}
+          aria-current={t.key === active ? "page" : undefined}
+          className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-sm font-semibold transition-colors ${
+            t.key === active ? "bg-slate-900 text-white" : "text-slate-700 hover:bg-slate-100"
+          }`}
+        >
+          {t.label}
+          {t.count !== undefined && (
+            <span className={`rounded-full px-1.5 font-mono text-[11px] ${t.key === active ? "bg-white/20" : "bg-slate-100 text-slate-600"}`}>
+              {t.count}
+            </span>
+          )}
+        </a>
+      ))}
+    </nav>
+  );
+}

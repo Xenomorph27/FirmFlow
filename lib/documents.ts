@@ -6,6 +6,7 @@ import { db, now, plain, plainOne, tx, UPLOAD_DIR } from "./db";
 import type { User } from "./auth";
 import { badRequest, forbidden, notFound } from "./http";
 import { getEngagement, visibleWhere } from "./access";
+import { getTicket, ticketVisible } from "./tickets";
 import { parseFile, UnsupportedFile } from "./docs/parse";
 import { kickIndexer } from "./docs/indexer";
 
@@ -13,6 +14,8 @@ export type DocumentRow = {
   id: number;
   engagement_id: number | null;
   engagement_title: string | null;
+  ticket_id: number | null;
+  ticket_title: string | null;
   owner_id: number;
   owner_name: string;
   filename: string;
@@ -29,31 +32,35 @@ export type DocumentRow = {
 export const MAX_UPLOAD_BYTES = 25 * 1024 * 1024;
 
 const DOC_SELECT = `
-  SELECT d.id, d.engagement_id, e.title AS engagement_title, d.owner_id, u.name AS owner_name,
+  SELECT d.id, d.engagement_id, e.title AS engagement_title, d.ticket_id, tk.title AS ticket_title, d.owner_id, u.name AS owner_name,
          d.filename, d.kind, d.page_count, d.status, d.error, d.created_at,
          (SELECT COUNT(*) FROM doc_pages p WHERE p.doc_id = d.id AND p.status = 'done') AS pages_done,
          (SELECT COUNT(*) FROM doc_pages p WHERE p.doc_id = d.id AND p.status = 'failed') AS pages_failed,
          (SELECT COUNT(*) FROM doc_pages p WHERE p.doc_id = d.id AND p.method = 'layout') AS pages_layout
   FROM documents d
   JOIN users u ON u.id = d.owner_id
-  LEFT JOIN engagements e ON e.id = d.engagement_id`;
+  LEFT JOIN engagements e ON e.id = d.engagement_id
+  LEFT JOIN tickets tk ON tk.id = d.ticket_id`;
 
-/** A user sees their own personal files, and files on engagements they can see. */
+/** A user sees their own personal files, and files on engagements and tickets they can see. */
 function docVisible(user: User): { sql: string; args: number[] } {
   const v = visibleWhere(user);
+  const k = ticketVisible(user);
   return {
-    sql: `((d.engagement_id IS NULL AND d.owner_id = ?) OR (d.engagement_id IS NOT NULL AND ${v.sql}))`,
-    args: [user.id, ...v.args],
+    sql: `((d.engagement_id IS NULL AND d.ticket_id IS NULL AND d.owner_id = ?)
+      OR (d.engagement_id IS NOT NULL AND ${v.sql})
+      OR (d.ticket_id IS NOT NULL AND EXISTS (SELECT 1 FROM tickets k WHERE k.id = d.ticket_id AND ${k.sql})))`,
+    args: [user.id, ...v.args, ...k.args],
   };
 }
 
-export function listDocuments(user: User, engagementId?: number): DocumentRow[] {
+export function listDocuments(user: User, engagementId?: number, ticketId?: number): DocumentRow[] {
   const v = docVisible(user);
-  const extra = engagementId ? " AND d.engagement_id = ?" : "";
+  const extra = engagementId ? " AND d.engagement_id = ?" : ticketId ? " AND d.ticket_id = ?" : "";
   return plain<DocumentRow>(
     db()
       .prepare(`${DOC_SELECT} WHERE ${v.sql}${extra} ORDER BY d.created_at DESC`)
-      .all(...v.args, ...(engagementId ? [engagementId] : [])),
+      .all(...v.args, ...(engagementId ? [engagementId] : ticketId ? [ticketId] : [])),
   );
 }
 
@@ -65,8 +72,9 @@ export function getDocument(user: User, docId: number): DocumentRow {
 }
 
 /** Saves the file, splits it into pages and queues it for indexing. */
-export async function saveUpload(user: User, file: File, engagementId: number | null): Promise<number> {
+export async function saveUpload(user: User, file: File, engagementId: number | null, ticketId: number | null = null): Promise<number> {
   if (engagementId) getEngagement(user, engagementId); // 404 if not visible
+  if (ticketId) getTicket(user, ticketId);
   if (file.size === 0) throw badRequest("The file is empty.");
   if (file.size > MAX_UPLOAD_BYTES) throw badRequest("Files can be up to 25 MB.");
 
@@ -87,9 +95,9 @@ export async function saveUpload(user: User, file: File, engagementId: number | 
     const id = Number(
       db()
         .prepare(
-          "INSERT INTO documents (engagement_id, owner_id, filename, stored_name, kind, page_count, status, created_at) VALUES (?,?,?,?,?,?, 'queued', ?)",
+          "INSERT INTO documents (engagement_id, ticket_id, owner_id, filename, stored_name, kind, page_count, status, created_at) VALUES (?,?,?,?,?,?,?, 'queued', ?)",
         )
-        .run(engagementId, user.id, file.name.slice(0, 200), storedName, parsed.kind, parsed.pages.length, now())
+        .run(engagementId, ticketId, user.id, file.name.slice(0, 200), storedName, parsed.kind, parsed.pages.length, now())
         .lastInsertRowid,
     );
     const addPage = db().prepare("INSERT INTO doc_pages (doc_id, page_no, text) VALUES (?,?,?)");

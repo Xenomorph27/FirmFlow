@@ -3,9 +3,25 @@ import { DatabaseSync } from "node:sqlite";
 import fs from "node:fs";
 import path from "node:path";
 import { hashPassword } from "./password";
+import { migrateV2, SCHEMA_VERSION } from "./schema-v2";
 
 /** Everything FirmFlow stores lives under ./data (database + uploaded files). */
-export const DATA_DIR = path.join(process.cwd(), "data");
+/**
+ * Data lives beside the project (Desktop\FirmFlow-data), not inside it: the dev
+ * server watches the project folder, and SQLite touching its files on every
+ * read made pages reload in a loop. Override with FIRMFLOW_DATA_DIR.
+ */
+export const DATA_DIR = process.env.FIRMFLOW_DATA_DIR || path.resolve(process.cwd(), "..", "FirmFlow-data");
+const LEGACY_DATA_DIR = path.join(process.cwd(), "data");
+
+/** One-time move: copies an older ./data folder to the new location if that is still empty. */
+function adoptLegacyData() {
+  if (process.env.FIRMFLOW_DATA_DIR) return;
+  if (fs.existsSync(path.join(DATA_DIR, "firmflow.db"))) return;
+  if (!fs.existsSync(path.join(LEGACY_DATA_DIR, "firmflow.db"))) return;
+  fs.cpSync(LEGACY_DATA_DIR, DATA_DIR, { recursive: true });
+  console.log(`FirmFlow: copied existing data from ${LEGACY_DATA_DIR} to ${DATA_DIR}`);
+}
 export const UPLOAD_DIR = path.join(DATA_DIR, "uploads");
 
 const SCHEMA = `
@@ -152,19 +168,26 @@ CREATE TABLE IF NOT EXISTS invoices (
 );
 `;
 
-type GlobalDb = typeof globalThis & { __firmflowDb?: DatabaseSync };
+type GlobalDb = typeof globalThis & { __firmflowDb?: DatabaseSync; __firmflowSchema?: number };
 
 /** One shared connection per server process (survives dev hot reloads). */
 export function db(): DatabaseSync {
   const g = globalThis as GlobalDb;
-  if (g.__firmflowDb) return g.__firmflowDb;
-  fs.mkdirSync(UPLOAD_DIR, { recursive: true });
-  const conn = new DatabaseSync(path.join(DATA_DIR, "firmflow.db"));
-  conn.exec(SCHEMA);
-  upgrade(conn);
-  const count = conn.prepare("SELECT COUNT(*) AS n FROM users").get() as { n: number };
-  if (count.n === 0) seed(conn);
+  if (g.__firmflowDb && g.__firmflowSchema === SCHEMA_VERSION) return g.__firmflowDb;
+  let conn = g.__firmflowDb;
+  if (!conn) {
+    adoptLegacyData();
+    fs.mkdirSync(UPLOAD_DIR, { recursive: true });
+    conn = new DatabaseSync(path.join(DATA_DIR, "firmflow.db"));
+    conn.exec(SCHEMA);
+    upgrade(conn);
+    const count = conn.prepare("SELECT COUNT(*) AS n FROM users").get() as { n: number };
+    if (count.n === 0) seed(conn);
+  }
+  // Newer tables (compliance calendar, tickets); also runs on an already-open connection after an update.
+  migrateV2(conn);
   g.__firmflowDb = conn;
+  g.__firmflowSchema = SCHEMA_VERSION;
   return conn;
 }
 

@@ -19,7 +19,7 @@ npm install        # first time only
 npm run dev
 ```
 
-Open **http://localhost:3100** and sign in. On first start the app creates `data/firmflow.db` with
+Open **http://localhost:3100** and sign in. On first start the app creates its database in **`Desktop\FirmFlow-data`** (beside this folder) with
 fictional users, clients and engagements.
 
 | Account | Email | Role |
@@ -48,6 +48,26 @@ status when it can reach the model.
 ---
 
 ## How it works
+
+### Standard automation: the compliance calendar
+
+1. **Clients → Add client** (or open a client and *Edit profile*): entity type, GST filing (monthly, QRMP,
+   composition), income tax return type, and ticks for GSTR-9/9C, LUT, TDS/TCS, advance tax, statutory audit,
+   books/MIS, DPT-3, MSME-1, PF/ESI. Pick the partner, manager and default staff member.
+2. FirmFlow generates every recurring filing for the previous and current financial year with its statutory due
+   date (rules in `lib/compliance/rules.ts`). New years are added automatically.
+3. Each item **opens for work** a set number of days before its due date (default 10) and appears in
+   *Compliance → Open now* and on the assignee's dashboard.
+4. Workflow per item: start → submit → manager approves or returns with a reason → **record filing** with the
+   acknowledgement / ARN / SRN number. Managers can reassign, change a due date (e.g. when an extension is
+   notified) or mark an item not applicable. Every step is recorded in the item's history.
+
+### Special automation: tickets
+
+A manager, partner or admin raises a ticket for a client (title, brief, assignee, priority, due date). The
+assignee starts it, attaches the client's records (they can be questioned in the document assistant), and
+**reports the result** with time spent. The person who raised it resolves it or reopens it with a reason. Notes
+and history are kept on the ticket.
 
 ### Roles and the approval chain
 
@@ -132,7 +152,11 @@ lib/
   docs/indexer.ts           background page reading with the model
   docs/answer.ts            question answering (code does the maths)
   ai/provider.ts            Ollama / Anthropic connector
-data/                       database and uploads (created at runtime, not in git)
+lib/compliance/rules.ts     statutory filing rules and due dates (edit here when the law changes)
+lib/compliance/service.ts   client profiles, calendar generation, compliance workflow
+lib/tickets.ts              tickets (special automation)
+lib/schema-v2.ts            newer tables and one-time upgrades of an existing database
+..\FirmFlow-data\          database and uploads (created at runtime, outside the project; FIRMFLOW_DATA_DIR overrides)
 samples/                    test document with known answers
 scripts/                    reset and sample generators
 ```
@@ -143,6 +167,11 @@ Database: Node's built-in SQLite (`node:sqlite`), so there is nothing extra to i
 ---
 
 ## Limits (read before showing anyone)
+
+- Due dates follow the statutory calendar as of November 2026; government extensions are not applied
+  automatically (change the item's due date). QRMP GSTR-3B uses the 22nd for all states. Director KYC is a
+  yearly reminder to check each director's three-year cycle, not tracked per director.
+- No email or WhatsApp reminders yet; reminders are the dashboard and the compliance lists.
 
 - **Not for real client data.** There's no encryption at rest, no backups, no audit of file access, and no
   security review. The PRD's data-handling items must be agreed and built before a real pilot.

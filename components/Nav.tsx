@@ -23,6 +23,9 @@ export function Nav({ user }: { user: User }) {
 
   const links = [
     { href: "/", label: "Dashboard" },
+    { href: "/clients", label: "Clients" },
+    { href: "/compliance", label: "Compliance" },
+    { href: "/tickets", label: "Tickets" },
     { href: "/engagements", label: "Engagements" },
     { href: "/assistant", label: "Assistant" },
     ...(user.role === "admin" ? [{ href: "/team", label: "Team" }] : []),
@@ -49,13 +52,13 @@ export function Nav({ user }: { user: User }) {
           FirmFlow
         </Link>
 
-        <nav aria-label="Main" className="hidden items-center gap-1 md:flex">
+        <nav aria-label="Main" className="hidden items-center gap-0.5 lg:flex">
           {links.map((l) => (
             <Link
               key={l.href}
               href={l.href}
               aria-current={isActive(l.href) ? "page" : undefined}
-              className={`rounded-lg px-3.5 py-2 text-sm font-semibold transition-colors ${
+              className={`rounded-lg px-3 py-2 text-sm font-semibold transition-colors ${
                 isActive(l.href)
                   ? "bg-slate-900 text-white"
                   : "text-slate-700 hover:bg-slate-900/10 hover:text-slate-900"
@@ -67,7 +70,7 @@ export function Nav({ user }: { user: User }) {
         </nav>
 
         <div className="flex items-center gap-2">
-          <div className="hidden items-center gap-2.5 rounded-full bg-white/70 py-1 pl-1 pr-3 lg:flex">
+          <div className="hidden items-center gap-2.5 rounded-full bg-white/70 py-1 pl-1 pr-3 xl:flex">
             <span className="grid size-8 place-items-center rounded-full bg-slate-900 text-[11px] font-bold text-white">
               {initials(user.name)}
             </span>
@@ -87,7 +90,7 @@ export function Nav({ user }: { user: User }) {
           </button>
           <button
             type="button"
-            className="grid size-10 place-items-center rounded-lg text-slate-800 hover:bg-slate-900/10 md:hidden"
+            className="grid size-10 place-items-center rounded-lg text-slate-800 hover:bg-slate-900/10 lg:hidden"
             aria-label="Menu"
             aria-expanded={menuOpen}
             aria-controls="mobile-menu"
@@ -105,7 +108,7 @@ export function Nav({ user }: { user: User }) {
       </div>
 
       {menuOpen && (
-        <nav id="mobile-menu" aria-label="Mobile" className="border-t border-slate-400/60 px-5 py-3 md:hidden">
+        <nav id="mobile-menu" aria-label="Mobile" className="border-t border-slate-400/60 px-5 py-3 lg:hidden">
           {links.map((l) => (
             <Link
               key={l.href}

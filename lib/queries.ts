@@ -3,9 +3,13 @@ import { db, plain } from "./db";
 import type { User } from "./auth";
 import { listEngagements, visibleWhere, type Engagement } from "./access";
 import { today } from "./format";
+import { listItems } from "./compliance/service";
+import { listTickets, ticketNo } from "./tickets";
 
 export type WaitingItem = {
-  kind: "task" | "engagement";
+  kind: "task" | "engagement" | "compliance" | "ticket";
+  /** Where the item opens; defaults to the engagement page. */
+  href?: string;
   engagementId: number;
   engagementTitle: string;
   clientName: string;
@@ -84,7 +88,62 @@ export function waitingOn(user: User): WaitingItem[] {
       });
     }
   }
-  return out;
+  // Standard automation: compliance work open for me, and submitted work I review.
+  for (const it of listItems(user, { view: "mine" })) {
+    out.push({
+      kind: "compliance",
+      href: `/compliance/${it.id}`,
+      engagementId: 0,
+      engagementTitle: it.period,
+      clientName: it.client_name,
+      title: it.title,
+      reason: it.status === "returned" ? "Returned to you, needs rework" : it.status === "approved" ? "Approved: file it and record the acknowledgement" : "Compliance filing assigned to you",
+      due: it.due_date,
+    });
+  }
+  if (user.role !== "staff") {
+    for (const it of listItems(user, { view: "review" })) {
+      if (it.assignee_id === user.id) continue;
+      out.push({
+        kind: "compliance",
+        href: `/compliance/${it.id}`,
+        engagementId: 0,
+        engagementTitle: it.period,
+        clientName: it.client_name,
+        title: it.title,
+        reason: "Compliance work submitted, waiting for your review",
+        due: it.due_date,
+      });
+    }
+  }
+  // Special automation: tickets assigned to me, and reported tickets I review.
+  for (const k of listTickets(user, { view: "mine" })) {
+    out.push({
+      kind: "ticket",
+      href: `/tickets/${k.id}`,
+      engagementId: 0,
+      engagementTitle: ticketNo(k.id),
+      clientName: k.client_name,
+      title: k.title,
+      reason: k.status === "reopened" ? "Returned to you, needs rework" : "Ticket assigned to you",
+      due: k.due_date,
+    });
+  }
+  if (user.role !== "staff") {
+    for (const k of listTickets(user, { view: "review" })) {
+      out.push({
+        kind: "ticket",
+        href: `/tickets/${k.id}`,
+        engagementId: 0,
+        engagementTitle: ticketNo(k.id),
+        clientName: k.client_name,
+        title: k.title,
+        reason: "Ticket result reported, waiting for your review",
+        due: k.due_date,
+      });
+    }
+  }
+  return out.sort((a, b) => a.due.localeCompare(b.due));
 }
 
 export function overdueTasks(user: User) {

@@ -65,3 +65,58 @@ export const EVENT_LABEL: Record<string, string> = {
   invoice_drafted: "Invoice drafted",
   document_uploaded: "Document uploaded",
 };
+
+export const ITEM_STATUS: Record<string, { label: string; tone: Tone }> = {
+  pending: { label: "Not started", tone: "slate" },
+  in_progress: { label: "In progress", tone: "indigo" },
+  submitted: { label: "Awaiting review", tone: "amber" },
+  returned: { label: "Returned", tone: "red" },
+  approved: { label: "Approved, to file", tone: "indigo" },
+  filed: { label: "Filed", tone: "green" },
+  na: { label: "Not applicable", tone: "slate" },
+};
+
+export const TICKET_STATUS: Record<string, { label: string; tone: Tone }> = {
+  open: { label: "Open", tone: "slate" },
+  in_progress: { label: "In progress", tone: "indigo" },
+  reported: { label: "Reported, to review", tone: "amber" },
+  reopened: { label: "Reopened", tone: "red" },
+  resolved: { label: "Resolved", tone: "green" },
+};
+
+export const PRIORITY: Record<string, { label: string; tone: Tone }> = {
+  low: { label: "Low", tone: "slate" },
+  normal: { label: "Normal", tone: "indigo" },
+  high: { label: "High", tone: "amber" },
+  urgent: { label: "Urgent", tone: "red" },
+};
+
+export const ENTITY_LABEL: Record<string, string> = {
+  company: "Company",
+  llp: "LLP",
+  firm: "Partnership firm",
+  individual: "Individual / HUF",
+};
+export const GST_LABEL: Record<string, string> = {
+  none: "Not registered",
+  monthly: "Monthly",
+  qrmp: "Quarterly (QRMP)",
+  composition: "Composition",
+};
+
+Object.assign(EVENT_LABEL, {
+  item_started: "Work started",
+  item_submitted: "Submitted for review",
+  item_approved: "Approved",
+  item_returned: "Returned",
+  item_filed: "Filed",
+  item_na: "Marked not applicable",
+  item_reopened: "Reopened",
+  item_reassigned: "Reassigned",
+  item_redated: "Due date changed",
+  ticket_raised: "Ticket raised",
+  ticket_started: "Work started",
+  ticket_reported: "Result reported",
+  ticket_resolved: "Resolved",
+  ticket_reopened: "Reopened",
+});

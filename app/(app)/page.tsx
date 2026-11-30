@@ -1,21 +1,23 @@
 import Link from "next/link";
 import { requireUser } from "@/lib/auth";
-import { listEngagements } from "@/lib/access";
 import { overdueTasks, readyToBill, recentActivity, waitingOn } from "@/lib/queries";
 import { EVENT_LABEL, daysUntil, fmtDate, fmtTime, inr } from "@/lib/format";
 import { Badge, Card, CardTitle, Empty, PageHeader, buttonClass } from "@/components/ui";
 import { StatsBand } from "@/components/StatsBand";
+import { listItems } from "@/lib/compliance/service";
+import { listTickets } from "@/lib/tickets";
 
 export const metadata = { title: "Dashboard" };
 
 export default async function Dashboard() {
   const user = await requireUser();
-  const active = listEngagements(user).filter((e) => e.status !== "approved");
   const waiting = waitingOn(user);
   const overdue = overdueTasks(user);
   const bill = readyToBill(user);
   const activity = recentActivity(user);
   const canCreate = user.role === "partner" || user.role === "admin";
+  const complianceOverdue = listItems(user, { view: "overdue" }).length;
+  const openTickets = listTickets(user, { view: "open" }).length;
 
   return (
     <div className="space-y-8">
@@ -34,9 +36,9 @@ export default async function Dashboard() {
 
       <StatsBand
         stats={[
-          { value: active.length, label: "active engagements you can see" },
           { value: waiting.length, label: "items waiting on you", tone: waiting.length ? "amber" : undefined },
-          { value: overdue.length, label: "overdue tasks", tone: overdue.length ? "red" : "green" },
+          { value: complianceOverdue + overdue.length, label: "overdue filings and tasks", tone: complianceOverdue + overdue.length ? "red" : "green" },
+          { value: openTickets, label: "open tickets (special work)" },
           { value: bill.length, label: "approved, ready to bill", tone: "green" },
         ]}
       />
@@ -55,7 +57,7 @@ export default async function Dashboard() {
                 return (
                   <li key={i}>
                     <Link
-                      href={`/engagements/${w.engagementId}`}
+                      href={w.href ?? `/engagements/${w.engagementId}`}
                       className="flex items-center gap-4 px-5 py-4 transition-colors hover:bg-slate-50"
                     >
                       <span
@@ -65,7 +67,7 @@ export default async function Dashboard() {
                       <span className="min-w-0 flex-1">
                         <span className="block truncate font-bold">{w.title}</span>
                         <span className="block truncate text-sm text-slate-600">
-                          {w.reason} · {w.kind === "task" ? `${w.engagementTitle}, ` : ""}
+                          {w.reason} · {w.kind !== "engagement" ? `${w.engagementTitle}, ` : ""}
                           {w.clientName}
                         </span>
                       </span>
