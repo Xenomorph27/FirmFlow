@@ -1,12 +1,21 @@
 import "server-only";
 import { db } from "../db";
 import { chatJson, AiUnavailable } from "../ai/provider";
+import { applyPatterns, learnPatterns, sameAmounts, splitLines, type Patterns } from "./lines";
 
 /**
- * Background indexer. For each page it asks the model to list the figures and
- * facts on that page (with nothing computed), and stores them with the page
- * number. Questions are later answered from these rows, and arithmetic is done
- * in code. One page at a time, so the local model isn't overloaded.
+ * Background indexer: turns each page into rows of figures (doc_items) and facts (doc_facts).
+ *
+ * Output tokens are the slow part of a local model, so FirmFlow avoids making
+ * the model retype every row:
+ *   1. The model reads page 1 (compact output) and FirmFlow learns the layout:
+ *      which kind of line holds which figure, at which position.
+ *   2. The model also reads page 2; the learned layout must reproduce exactly
+ *      the same figures, or the layout is discarded and every page uses the model.
+ *   3. Remaining pages are read by code with that layout. A page with an
+ *      unexplained money line, or whose rows don't add up to its printed
+ *      subtotal, goes to the model instead.
+ * Every page records whether it was read by the model or by the learned layout.
  */
 
 export const ITEM_KINDS = [
@@ -24,53 +33,39 @@ export const ITEM_KINDS = [
   "other",
 ] as const;
 
+const PAGE_CHAR_LIMIT = 16_000; // keeps prompt + output inside the 8k-token context
+
 const EXTRACT_SCHEMA = {
   type: "object",
   properties: {
-    items: {
+    i: {
       type: "array",
       items: {
-        type: "object",
-        properties: {
-          kind: { type: "string", enum: [...ITEM_KINDS] },
-          label: { type: "string" },
-          amount: { type: "number" },
-          date: { type: "string" },
-          party: { type: "string" },
-        },
-        required: ["kind", "label", "amount"],
+        type: "array",
+        prefixItems: [{ type: "string", enum: [...ITEM_KINDS] }, { type: "string" }, { type: "number" }, { type: "string" }],
+        minItems: 4,
+        maxItems: 4,
       },
     },
-    facts: {
+    f: {
       type: "array",
-      items: {
-        type: "object",
-        properties: { field: { type: "string" }, value: { type: "string" } },
-        required: ["field", "value"],
-      },
+      items: { type: "array", prefixItems: [{ type: "string" }, { type: "string" }], minItems: 2, maxItems: 2 },
     },
   },
-  required: ["items", "facts"],
+  required: ["i", "f"],
 };
 
 const EXTRACT_PROMPT = `You read ONE page of a business document (invoice, receipt, statement, contract note, ledger, certificate, return) and list what is on it. Do not calculate anything.
+"i": every monetary amount on the page as [kind, label, amount, date].
+ kind: line_item (an item/service/transaction row), subtotal, total (grand/invoice/statement total), tax (GST, TDS, VAT, cess), charge (brokerage, fees, shipping), discount, payment, income, expense, profit_loss (a gain/loss or net P/L figure), balance (opening/closing), other.
+ Page totals, subtotals and carried/brought-forward amounts are subtotal or total, never line_item or profit_loss.
+ For a table of trades or transactions: one entry per row using its final/net amount; if that column is a profit/loss use profit_loss, and put the item/script/name in label.
+ amount: plain number, no commas; negative only if shown negative, in brackets, as a loss, or Dr. date: as written on that row, else "".
+"f": non-monetary facts as [field, value]: names, addresses, GSTIN, PAN, CIN, director names, invoice number, dates, period, account numbers.
+If there is nothing, return empty arrays. Output JSON only.`;
 
-items: every monetary amount that appears on the page, one entry each.
-- kind: line_item (a purchased item/service/transaction row), subtotal, total (grand/invoice/statement total), tax (GST, TDS, VAT, cess), charge (brokerage, fees, shipping), discount, payment (amount paid/received), income, expense, profit_loss (a profit, gain, loss or net P/L figure), balance (opening/closing balance), other.
-- label: short description as written (e.g. "INFY net P/L", "Grand total", "IGST 18%").
-- amount: plain number, no commas or currency. Negative only if the page shows it as negative, in brackets, as a loss, or as Dr/debit in a P/L column.
-- date, party: if shown on that row, else "".
-- For a table of trades or transactions, add one item per row using the row's final/net amount column; if that column is a profit/loss (P/L, gain/loss) use kind profit_loss, and put the item/script/name in the label.
-- Page totals, subtotals, "carried forward"/"brought forward" amounts and grand totals are kind subtotal or total, never line_item or profit_loss, even when they are a profit or loss. This prevents double counting.
-
-facts: non-monetary details useful later, e.g. names, addresses, GSTIN, PAN, CIN, director names, invoice number, dates, account numbers, period covered. field = what it is, value = as written.
-
-If the page has no amounts or facts, return empty arrays. Output JSON only.`;
-
-type Extracted = {
-  items: { kind: string; label: string; amount: number; date?: string; party?: string }[];
-  facts: { field: string; value: string }[];
-};
+type Row = { kind: string; label: string; amount: number; date: string };
+type Extracted = { i: [string, string, number, string][]; f: [string, string][] };
 
 type GlobalIndexer = typeof globalThis & { __firmflowIndexer?: { running: boolean } };
 
@@ -86,59 +81,146 @@ export function kickIndexer() {
   });
 }
 
+type DocState = { id: number; patterns: string; pattern_state: string };
+
 async function loop() {
   for (;;) {
-    const next = db()
+    const doc = db()
       .prepare(
-        `SELECT p.doc_id, p.page_no, p.text FROM doc_pages p JOIN documents d ON d.id = p.doc_id
-         WHERE p.status = 'pending' AND d.status IN ('queued','indexing')
-         ORDER BY d.created_at, p.page_no LIMIT 1`,
+        `SELECT d.id, d.patterns, d.pattern_state FROM documents d
+         WHERE d.status IN ('queued','indexing')
+           AND EXISTS (SELECT 1 FROM doc_pages p WHERE p.doc_id = d.id AND p.status = 'pending')
+         ORDER BY d.created_at LIMIT 1`,
       )
-      .get() as { doc_id: number; page_no: number; text: string } | undefined;
-    if (!next) return;
-
-    db().prepare("UPDATE documents SET status = 'indexing' WHERE id = ? AND status = 'queued'").run(next.doc_id);
+      .get() as DocState | undefined;
+    if (!doc) return;
+    db().prepare("UPDATE documents SET status = 'indexing' WHERE id = ? AND status = 'queued'").run(doc.id);
     try {
-      await indexPage(next.doc_id, next.page_no, next.text);
-      db().prepare("UPDATE doc_pages SET status = 'done', error = '' WHERE doc_id = ? AND page_no = ?").run(next.doc_id, next.page_no);
+      await step(doc);
     } catch (e) {
       if (e instanceof AiUnavailable) {
-        // Leave the page pending and pause; it resumes on the next upload or question.
-        db().prepare("UPDATE documents SET error = ? WHERE id = ?").run(e.message, next.doc_id);
+        // Leave pages pending and pause; it resumes on the next upload or visit.
+        db().prepare("UPDATE documents SET error = ? WHERE id = ?").run(e.message, doc.id);
         return;
       }
-      db()
-        .prepare("UPDATE doc_pages SET status = 'failed', error = ? WHERE doc_id = ? AND page_no = ?")
-        .run(String((e as Error).message ?? e).slice(0, 300), next.doc_id, next.page_no);
+      throw e;
     }
-    finishIfDone(next.doc_id);
+    finishIfDone(doc.id);
   }
 }
 
-async function indexPage(docId: number, pageNo: number, text: string) {
-  db().prepare("DELETE FROM doc_items WHERE doc_id = ? AND page_no = ?").run(docId, pageNo);
-  db().prepare("DELETE FROM doc_facts WHERE doc_id = ? AND page_no = ?").run(docId, pageNo);
-  if (text.replace(/\s/g, "").length < 3) return;
+/** Processes the next pending page of one document. */
+async function step(doc: DocState) {
+  const pending = db()
+    .prepare("SELECT page_no, text FROM doc_pages WHERE doc_id = ? AND status = 'pending' ORDER BY page_no")
+    .all(doc.id) as { page_no: number; text: string }[];
+  const total = (db().prepare("SELECT COUNT(*) AS n FROM doc_pages WHERE doc_id = ?").get(doc.id) as { n: number }).n;
+  const page = pending[0];
 
-  const out = await chatJson<Extracted>(
-    [
-      { role: "system", content: EXTRACT_PROMPT },
-      { role: "user", content: `PAGE ${pageNo}\n\n${text.slice(0, 24_000)}` },
-    ],
-    EXTRACT_SCHEMA,
-  );
-  const addItem = db().prepare(
-    "INSERT INTO doc_items (doc_id, page_no, kind, label, amount, date, party) VALUES (?,?,?,?,?,?,?)",
-  );
-  for (const it of out.items ?? []) {
-    const amount = Number(it.amount);
-    if (!Number.isFinite(amount)) continue;
-    const kind = (ITEM_KINDS as readonly string[]).includes(it.kind) ? it.kind : "other";
-    addItem.run(docId, pageNo, kind, String(it.label ?? "").slice(0, 200), amount, it.date ?? "", it.party ?? "");
+  // 1-2. Model-read the first two pages; learn the layout from the first and confirm it on the second.
+  if (total >= 3 && (doc.pattern_state === "" || doc.pattern_state === "learning") && page.page_no <= 2) {
+    const rows = await modelRead(doc.id, page.page_no, page.text);
+    if (page.page_no === 1) {
+      const patterns = learnPatterns(page.text, rows);
+      db()
+        .prepare("UPDATE documents SET patterns = ?, pattern_state = ? WHERE id = ?")
+        .run(JSON.stringify(patterns), Object.keys(patterns).length ? "learning" : "off", doc.id);
+    } else {
+      const patterns = JSON.parse(doc.patterns || "{}") as Patterns;
+      const predicted = applyPatterns(page.text, patterns);
+      const ok = predicted !== null && sameAmounts(predicted, rows) && rows.length > 0;
+      db().prepare("UPDATE documents SET pattern_state = ? WHERE id = ?").run(ok ? "verified" : "off", doc.id);
+      if (ok) alignKinds(doc.id, page.page_no, page.text, patterns);
+    }
+    return;
   }
-  const addFact = db().prepare("INSERT INTO doc_facts (doc_id, page_no, field, value) VALUES (?,?,?,?)");
-  for (const f of out.facts ?? []) {
-    if (f.field && f.value) addFact.run(docId, pageNo, String(f.field).slice(0, 100), String(f.value).slice(0, 500));
+
+  // 3. Fast path with the confirmed layout, falling back to the model per page.
+  if (doc.pattern_state === "verified") {
+    const patterns = JSON.parse(doc.patterns) as Patterns;
+    const rows = applyPatterns(page.text, patterns);
+    if (rows) {
+      saveRows(doc.id, page.page_no, rows, [], "layout");
+      return;
+    }
+    await modelRead(doc.id, page.page_no, page.text);
+    alignKinds(doc.id, page.page_no, page.text, patterns);
+    return;
+  }
+  await modelRead(doc.id, page.page_no, page.text);
+}
+
+/** Reads one page with the model and stores its rows and facts. */
+async function modelRead(docId: number, pageNo: number, text: string): Promise<Row[]> {
+  if (text.replace(/\s/g, "").length < 3) {
+    saveRows(docId, pageNo, [], [], "model");
+    return [];
+  }
+  let out: Extracted;
+  try {
+    out = await chatJson<Extracted>(
+      [
+        { role: "system", content: EXTRACT_PROMPT },
+        { role: "user", content: `PAGE ${pageNo}\n\n${text.slice(0, PAGE_CHAR_LIMIT)}` },
+      ],
+      EXTRACT_SCHEMA,
+    );
+  } catch (e) {
+    if (e instanceof AiUnavailable) throw e;
+    db()
+      .prepare("UPDATE doc_pages SET status = 'failed', error = ? WHERE doc_id = ? AND page_no = ?")
+      .run(String((e as Error).message ?? e).slice(0, 300), docId, pageNo);
+    return [];
+  }
+  const rows: Row[] = [];
+  for (const t of out.i ?? []) {
+    const amount = Number(t?.[2]);
+    if (!Number.isFinite(amount)) continue;
+    const kind = (ITEM_KINDS as readonly string[]).includes(t[0]) ? t[0] : "other";
+    rows.push({ kind, label: String(t[1] ?? "").slice(0, 200), amount: Math.round(amount * 100) / 100, date: String(t[3] ?? "") });
+  }
+  const facts = (out.f ?? []).filter((f) => f?.[0] && f?.[1]).map((f) => [String(f[0]).slice(0, 100), String(f[1]).slice(0, 500)] as [string, string]);
+  saveRows(docId, pageNo, rows, facts, text.length > PAGE_CHAR_LIMIT ? "model (page truncated)" : "model");
+  return rows;
+}
+
+function saveRows(docId: number, pageNo: number, rows: Row[], facts: [string, string][], method: string) {
+  const conn = db();
+  conn.exec("BEGIN");
+  try {
+    conn.prepare("DELETE FROM doc_items WHERE doc_id = ? AND page_no = ?").run(docId, pageNo);
+    conn.prepare("DELETE FROM doc_facts WHERE doc_id = ? AND page_no = ?").run(docId, pageNo);
+    const addItem = conn.prepare("INSERT INTO doc_items (doc_id, page_no, kind, label, amount, date) VALUES (?,?,?,?,?,?)");
+    for (const r of rows) addItem.run(docId, pageNo, r.kind, r.label, r.amount, r.date);
+    const addFact = conn.prepare("INSERT INTO doc_facts (doc_id, page_no, field, value) VALUES (?,?,?,?)");
+    for (const [field, value] of facts) addFact.run(docId, pageNo, field, value);
+    conn
+      .prepare("UPDATE doc_pages SET status = 'done', error = '', method = ? WHERE doc_id = ? AND page_no = ?")
+      .run(method, docId, pageNo);
+    conn.exec("COMMIT");
+  } catch (e) {
+    conn.exec("ROLLBACK");
+    throw e;
+  }
+}
+
+/**
+ * Keeps one kind per line layout across the whole document, so a sum over one
+ * kind can't silently skip rows the model labelled differently on another page.
+ */
+function alignKinds(docId: number, pageNo: number, text: string, patterns: Patterns) {
+  const lines = splitLines(text);
+  const items = db().prepare("SELECT id, amount FROM doc_items WHERE doc_id = ? AND page_no = ?").all(docId, pageNo) as {
+    id: number;
+    amount: number;
+  }[];
+  const used = new Set<number>();
+  const fix = db().prepare("UPDATE doc_items SET kind = ? WHERE id = ?");
+  for (const it of items) {
+    const idx = lines.findIndex((l, i) => !used.has(i) && patterns[l.signature] && l.nums.some((n) => Math.abs(n.value - it.amount) < 0.006));
+    if (idx < 0) continue;
+    used.add(idx);
+    fix.run(patterns[lines[idx].signature].kind, it.id);
   }
 }
 

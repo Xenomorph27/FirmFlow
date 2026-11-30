@@ -1,7 +1,9 @@
 /** Shared display helpers (safe on server and client). */
 
+/** Indian-format rupees; negatives as "−₹1,234". */
 export const inr = (n: number) =>
-  "₹" + n.toLocaleString("en-IN", { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 });
+  (n < 0 ? "−₹" : "₹") +
+  Math.abs(n).toLocaleString("en-IN", { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 });
 
 export const fmtDate = (iso: string) =>
   new Date(`${iso}T00:00:00`).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });

@@ -95,6 +95,8 @@ CREATE TABLE IF NOT EXISTS documents (
   page_count INTEGER NOT NULL DEFAULT 0,
   status TEXT NOT NULL DEFAULT 'queued',
   error TEXT NOT NULL DEFAULT '',
+  patterns TEXT NOT NULL DEFAULT '',
+  pattern_state TEXT NOT NULL DEFAULT '',
   created_at INTEGER NOT NULL
 );
 
@@ -105,6 +107,7 @@ CREATE TABLE IF NOT EXISTS doc_pages (
   text TEXT NOT NULL,
   status TEXT NOT NULL DEFAULT 'pending',
   error TEXT NOT NULL DEFAULT '',
+  method TEXT NOT NULL DEFAULT '',
   PRIMARY KEY (doc_id, page_no)
 );
 
@@ -158,6 +161,7 @@ export function db(): DatabaseSync {
   fs.mkdirSync(UPLOAD_DIR, { recursive: true });
   const conn = new DatabaseSync(path.join(DATA_DIR, "firmflow.db"));
   conn.exec(SCHEMA);
+  upgrade(conn);
   const count = conn.prepare("SELECT COUNT(*) AS n FROM users").get() as { n: number };
   if (count.n === 0) seed(conn);
   g.__firmflowDb = conn;
@@ -172,6 +176,17 @@ export const now = () => Date.now();
  */
 export const plain = <T,>(rows: unknown[]): T[] => rows.map((r) => ({ ...(r as object) }) as T);
 export const plainOne = <T,>(row: unknown): T | undefined => (row ? ({ ...(row as object) } as T) : undefined);
+
+/** Adds columns introduced after a database was first created. */
+function upgrade(conn: DatabaseSync) {
+  const add = (table: string, column: string, def: string) => {
+    const cols = conn.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[];
+    if (!cols.some((c) => c.name === column)) conn.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${def}`);
+  };
+  add("documents", "patterns", "TEXT NOT NULL DEFAULT ''");
+  add("documents", "pattern_state", "TEXT NOT NULL DEFAULT ''");
+  add("doc_pages", "method", "TEXT NOT NULL DEFAULT ''");
+}
 
 /** Run fn inside a transaction. */
 export function tx<T>(fn: () => T): T {

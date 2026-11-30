@@ -23,6 +23,7 @@ export type DocumentRow = {
   created_at: number;
   pages_done: number;
   pages_failed: number;
+  pages_layout: number;
 };
 
 export const MAX_UPLOAD_BYTES = 25 * 1024 * 1024;
@@ -31,7 +32,8 @@ const DOC_SELECT = `
   SELECT d.id, d.engagement_id, e.title AS engagement_title, d.owner_id, u.name AS owner_name,
          d.filename, d.kind, d.page_count, d.status, d.error, d.created_at,
          (SELECT COUNT(*) FROM doc_pages p WHERE p.doc_id = d.id AND p.status = 'done') AS pages_done,
-         (SELECT COUNT(*) FROM doc_pages p WHERE p.doc_id = d.id AND p.status = 'failed') AS pages_failed
+         (SELECT COUNT(*) FROM doc_pages p WHERE p.doc_id = d.id AND p.status = 'failed') AS pages_failed,
+         (SELECT COUNT(*) FROM doc_pages p WHERE p.doc_id = d.id AND p.method = 'layout') AS pages_layout
   FROM documents d
   JOIN users u ON u.id = d.owner_id
   LEFT JOIN engagements e ON e.id = d.engagement_id`;

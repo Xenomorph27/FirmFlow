@@ -4,7 +4,7 @@ import "server-only";
  * The AI connector. Default is the local Ollama model, so documents never leave the PC.
  * Settings (all optional) go in .env.local:
  *   AI_PROVIDER=ollama | anthropic
- *   OLLAMA_URL=http://localhost:11434   OLLAMA_MODEL=qwen3.5:9b   OLLAMA_NUM_CTX=16384
+ *   OLLAMA_URL=http://localhost:11434   OLLAMA_MODEL=qwen3.5:9b   OLLAMA_NUM_CTX=8192
  *   ANTHROPIC_API_KEY=...               ANTHROPIC_MODEL=claude-sonnet-5-5
  */
 export type ChatMessage = { role: "system" | "user" | "assistant"; content: string };
@@ -69,8 +69,9 @@ async function ollama(messages: ChatMessage[], schema?: JsonSchema): Promise<str
         think: false,
         format: schema,
         keep_alive: "30m",
-        // The default context window is small and silently truncates long pages.
-        options: { num_ctx: Number(process.env.OLLAMA_NUM_CTX ?? 16384), temperature: 0 },
+        // Ollama's default context is tiny and truncates silently; 8k fits one page plus output
+        // while leaving GPU memory for the model itself.
+        options: { num_ctx: Number(process.env.OLLAMA_NUM_CTX ?? 8192), temperature: 0 },
       }),
       signal: AbortSignal.timeout(10 * 60_000),
     });

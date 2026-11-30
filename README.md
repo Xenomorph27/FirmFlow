@@ -66,7 +66,8 @@ administrators see everything.
 ### Document assistant
 
 ```
-upload → split into pages → local model reads each page once, listing every amount and fact with its page number
+upload → split into pages → model reads pages 1–2 → layout learned and confirmed → other pages read by code
+        (pages that don't fit are read by the model) → every amount and fact stored with its page number
 question → model decides: calculation or lookup?
    calculation → CODE filters the stored figures and does the arithmetic → model phrases the answer
    lookup      → best-matching pages are found → model answers only from them, citing pages
@@ -78,8 +79,13 @@ question → model decides: calculation or lookup?
 - If nothing relevant is found, it says so instead of guessing.
 - Supported files: digital PDFs, Excel `.xlsx`, Word `.docx`, CSV, text. Scanned PDFs and photos are refused
   with a clear message (no OCR yet).
-- Reading speed with the local model is roughly **20–40 seconds per page**, done once per upload in the
-  background. Questions after that take about 10–40 seconds.
+- **Speed.** On this laptop (6 GB GPU shared with other apps) the local model takes **1–3 minutes per page** it
+  reads. To avoid that on long files, FirmFlow has the model read pages 1–2, learns the layout (which line holds
+  which figure), confirms it reproduces page 2 exactly, then reads the remaining pages with code in seconds.
+  Pages that don't fit the layout, or whose rows don't add up to their printed subtotal, go back to the model.
+  Repetitive documents (statements, ledgers, contract notes) therefore finish in a few minutes; irregular
+  documents take the full per-page time. Closing GPU-heavy apps (games, launchers) speeds the model up.
+- Questions take roughly 10–60 seconds.
 
 **Try it:** upload `samples/trading-statement-fy26.pdf` (20 pages, 240 trades) and ask *"What is the total gain
 or loss?"*. The correct figures are in `samples/trading-statement-fy26.expected.json`.
@@ -92,7 +98,7 @@ Copy `.env.example` to `.env.local` and edit it:
 # Local (default): files never leave the PC
 AI_PROVIDER=ollama
 OLLAMA_MODEL=qwen3.5:9b        # qwen3.5:4b-q8_0 is faster but less reliable
-OLLAMA_NUM_CTX=16384
+OLLAMA_NUM_CTX=8192
 
 # Or Claude via the Anthropic API (faster, stronger; files are sent to Anthropic, billed per use)
 # AI_PROVIDER=anthropic

@@ -237,6 +237,7 @@ function Chat({ doc, onDeleted }: { doc: DocumentRow; onDeleted: () => void }) {
           <h2 className="truncate text-lg font-bold text-white">{doc.filename}</h2>
           <p className="text-xs text-slate-400">
             {doc.page_count} page{doc.page_count === 1 ? "" : "s"} · {doc.engagement_title ?? "My files"} · uploaded {fmtTime(doc.created_at)}
+            {doc.status === "ready" && doc.pages_layout > 0 && ` · ${doc.pages_layout} page${doc.pages_layout === 1 ? "" : "s"} read by learned layout, the rest by the model`}
           </p>
         </div>
         <a href={`/api/documents/${doc.id}/file`} className="text-sm font-semibold text-indigo-300 hover:underline">
@@ -276,7 +277,7 @@ function Chat({ doc, onDeleted }: { doc: DocumentRow; onDeleted: () => void }) {
           <p className="mt-2 text-xs text-slate-400">
             {doc.error
               ? doc.error
-              : "The local model reads each page once (about 20-30 seconds a page). You can leave this page; it carries on in the background."}
+              : "The local model reads the first two pages properly (1-3 minutes each on this PC) and learns the layout; later pages with the same layout take seconds. Pages that don't fit go back to the model. You can leave this page; it carries on in the background."}
           </p>
         </div>
       )}
@@ -361,9 +362,15 @@ function AnswerBubble({ msg, onOpenPage }: { msg: Msg; onOpenPage: (n: number) =
           <p className="mt-1 font-mono text-2xl font-bold text-white">
             {calc.operation === "count" ? calc.value.toLocaleString("en-IN") : inr(calc.value)}
           </p>
+          {calc.deducted !== undefined && calc.gross !== undefined && (
+            <p className="mt-1 font-mono text-xs text-slate-200">
+              {inr(calc.gross)} gross − {inr(calc.deducted)} {(calc.deductedKinds ?? []).join(" + ").replaceAll("_", " ")}
+            </p>
+          )}
           <p className="mt-1 text-xs text-slate-300">
             {calc.operation} of {calc.count} figure{calc.count === 1 ? "" : "s"} ({calc.kinds.join(", ").replaceAll("_", " ") || "all kinds"}
-            {calc.keywords.length ? `; labels with "${calc.keywords.join('", "')}"` : ""})
+            {calc.keywords.length ? `; labels with "${calc.keywords.join('", "')}"` : ""}
+            {calc.scope ? `; ${calc.scope}` : ""})
             {calc.operation === "sum" && (calc.gains !== 0 || calc.losses !== 0) && (
               <>
                 {" · "}

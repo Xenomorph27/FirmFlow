@@ -19,6 +19,12 @@ export type Calc = {
   losses: number;
   kinds: string[];
   keywords: string[];
+  /** Set when charges/taxes etc. were deducted from the sum: the gross, the amount deducted and its kinds. */
+  /** "losses only" / "gains only" when the question was about one side. */
+  scope?: string;
+  gross?: number;
+  deducted?: number;
+  deductedKinds?: string[];
 };
 export type AnswerMeta = { sources: number[]; calc?: Calc; found: boolean };
 export type Answer = { answer: string; meta: AnswerMeta };
@@ -30,6 +36,7 @@ type Plan = {
   kinds: string[];
   label_keywords: string[];
   exclude_keywords: string[];
+  subtract_kinds: string[];
   search_terms: string[];
 };
 
@@ -42,9 +49,10 @@ const planSchema = (kinds: string[]) => ({
     kinds: { type: "array", items: { type: "string", enum: kinds.length ? kinds : [...ITEM_KINDS] } },
     label_keywords: { type: "array", items: { type: "string" } },
     exclude_keywords: { type: "array", items: { type: "string" } },
+    subtract_kinds: { type: "array", items: { type: "string", enum: kinds.length ? kinds : [...ITEM_KINDS] } },
     search_terms: { type: "array", items: { type: "string" } },
   },
-  required: ["type", "operation", "kinds", "label_keywords", "exclude_keywords", "search_terms"],
+  required: ["type", "operation", "kinds", "label_keywords", "exclude_keywords", "subtract_kinds", "search_terms"],
 });
 
 /** Words that describe the question, not a row label; never used as label filters. */
@@ -74,6 +82,7 @@ type "lookup": the answer is a name, address, date, number or detail written in 
 kinds: which kinds of rows the calculation should use, chosen ONLY from the inventory. For an overall profit/gain/loss pick the kind that holds the individual gain/loss rows (often profit_loss or line_item; look at the example labels). Never pick subtotal/total for a sum, as they would double count.
 label_keywords: ONLY when the user names specific items (e.g. a company, "IGST", "brokerage"). For whole-document questions leave it empty. Never put generic words like total, gain, loss, net, profit here.
 exclude_keywords: words that exclude a row (usually empty).
+subtract_kinds: when the question asks for an amount after / net of / less / excluding charges, fees, brokerage, taxes or discounts, list those kinds (from the inventory) to deduct. Otherwise empty.
 search_terms: words to find the relevant pages for a lookup.
 Output JSON only.`,
       },
@@ -83,6 +92,12 @@ Output JSON only.`,
   );
   plan.label_keywords = (plan.label_keywords ?? []).filter((w) => w.trim() && !GENERIC.has(w.trim().toLowerCase()));
   plan.exclude_keywords = (plan.exclude_keywords ?? []).filter((w) => w.trim() && !GENERIC.has(w.trim().toLowerCase()));
+  plan.subtract_kinds = plan.subtract_kinds ?? [];
+  // Backstop: "after charges", "net of tax", "less brokerage"... always deduct what the document has.
+  if (!plan.subtract_kinds.length && /\b(after|net of|less|minus|excluding|deducting)\b[^?]*\b(charges?|fees?|brokerage|tax(es)?|stt|gst|tds|discounts?|costs?)\b/i.test(question)) {
+    const present = new Set(items.map((i) => i.kind));
+    plan.subtract_kinds = ["charge", "tax", ...(/discount/i.test(question) ? ["discount"] : [])].filter((k) => present.has(k));
+  }
 
   if (plan.type === "calculate" && items.length) return calculate(question, plan, items);
   return lookup(docId, question, plan, facts);
@@ -106,11 +121,19 @@ function inventory(items: Item[], facts: { field: string }[]): string {
 async function calculate(question: string, plan: Plan, items: Item[]): Promise<Answer> {
   const kinds = plan.kinds.filter((k) => k !== "subtotal" && k !== "total");
   const has = (s: string, words: string[]) => words.some((w) => w && s.toLowerCase().includes(w.toLowerCase()));
+  // Questions about one side only ("biggest loss", "how many losing trades", "total losses") use only those rows.
+  const op0 = plan.operation === "list" ? "sum" : plan.operation;
+  const asksLoss = /\b(loss|losses|losing|loss-making)\b/i.test(question);
+  const asksGain = /\b(gain|gains|profit|profits|profitable|winning)\b/i.test(question);
+  const plural = /\b(losses|gains|profits)\b/i.test(question) && !/\b(net|overall)\b/i.test(question);
+  const side: "losses" | "gains" | null =
+    asksLoss !== asksGain && (op0 !== "sum" || plural) ? (asksLoss ? "losses" : "gains") : null;
   const rows = items.filter(
     (it) =>
       (kinds.length === 0 || kinds.includes(it.kind)) &&
       (plan.label_keywords.length === 0 || has(`${it.label} ${it.party}`, plan.label_keywords)) &&
-      !has(`${it.label} ${it.party}`, plan.exclude_keywords),
+      !has(`${it.label} ${it.party}`, plan.exclude_keywords) &&
+      (side === null || (side === "losses" ? it.amount < 0 : it.amount > 0)),
   );
 
   if (!rows.length) {
@@ -123,8 +146,14 @@ async function calculate(question: string, plan: Plan, items: Item[]): Promise<A
   }
 
   const amounts = rows.map((r) => r.amount);
-  const sum = amounts.reduce((a, b) => a + b, 0);
-  const op = plan.operation === "list" ? "sum" : plan.operation;
+  const gross = amounts.reduce((a, b) => a + b, 0);
+  // For losses, "biggest" means the most negative figure, "smallest" the one closest to zero.
+  const op = side === "losses" && (op0 === "max" || op0 === "min") ? (op0 === "max" ? "min" : "max") : op0;
+  // Deductions (charges, taxes...) are always subtracted as positive amounts.
+  const deductKinds = op === "sum" ? plan.subtract_kinds.filter((k) => !kinds.includes(k) && k !== "subtotal" && k !== "total") : [];
+  const deductRows = items.filter((it) => deductKinds.includes(it.kind));
+  const deducted = deductRows.reduce((a, b) => a + Math.abs(b.amount), 0);
+  const sum = gross - deducted;
   const value =
     op === "count" ? rows.length
     : op === "average" ? sum / rows.length
@@ -139,8 +168,10 @@ async function calculate(question: string, plan: Plan, items: Item[]): Promise<A
     losses: round2(amounts.filter((a) => a < 0).reduce((a, b) => a + b, 0)),
     kinds,
     keywords: plan.label_keywords,
+    ...(side ? { scope: `${side} only` } : {}),
+    ...(deductRows.length ? { gross: round2(gross), deducted: round2(deducted), deductedKinds: deductKinds } : {}),
   };
-  const sources = [...new Set(rows.map((r) => r.page_no))].sort((a, b) => a - b);
+  const sources = [...new Set([...rows, ...deductRows].map((r) => r.page_no))].sort((a, b) => a - b);
 
   // Totals by kind across the whole document, so the answer can mention charges/taxes alongside.
   const kindTotals = new Map<string, { sum: number; n: number }>();
@@ -150,13 +181,9 @@ async function calculate(question: string, plan: Plan, items: Item[]): Promise<A
     t.n += 1;
     kindTotals.set(it.kind, t);
   }
-  const charges = (kindTotals.get("charge")?.sum ?? 0) + (kindTotals.get("tax")?.sum ?? 0);
   const extra: string[] = [...kindTotals]
     .filter(([k]) => k !== "subtotal" && k !== "total")
     .map(([k, t]) => `- all ${k} rows: ${t.n} rows, sum ${inr(round2(t.sum))}`);
-  if (kinds.includes("profit_loss") && charges) {
-    extra.push(`- profit_loss sum minus all charge and tax rows: ${inr(round2(sum - Math.abs(charges)))}`);
-  }
   const stated = items
     .filter((i) => i.kind === "total")
     .slice(0, 12)
@@ -181,10 +208,14 @@ Rules:
       role: "user",
       content: `Question: ${question}
 
-COMPUTED (by code): ${op} over ${rows.length} rows of kind [${kinds.join(", ") || "all"}]${
+COMPUTED (by code): ${side ? `${op0 === "max" ? "biggest" : op0 === "min" ? "smallest" : op0} of the ${side} (${side} only, ` + `rows ${side === "losses" ? "below" : "above"} zero)` : op} over ${rows.length} rows of kind [${kinds.join(", ") || "all"}]${
         plan.label_keywords.length ? ` with labels containing [${plan.label_keywords.join(", ")}]` : ""
-      } = ${inr(calc.value)}
-- of which positive (gains): ${inr(calc.gains)}; negative (losses): ${inr(calc.losses)}
+      }${
+        deductRows.length
+          ? ` = gross ${inr(round2(gross))}, minus ${inr(round2(deducted))} of [${deductKinds.join(", ")}] (${deductRows.length} rows) = NET ${inr(calc.value)}`
+          : ` = ${inr(calc.value)}`
+      }
+- the rows themselves: positive (gains) ${inr(calc.gains)}; negative (losses) ${inr(calc.losses)}
 - pages: ${sources.join(", ")}
 
 Other totals in the document (also computed by code):
@@ -197,7 +228,25 @@ Rows used (first 40):
 ${sample.join("\n")}`,
     },
   ]);
-  return { answer: answer.trim(), meta: { sources, calc, found: true } };
+  // The model must quote the code's figure exactly; if it doesn't, use a fixed sentence instead.
+  const digits = (s: string) => s.replace(/[^\d]/g, "");
+  const quoted = op === "count" ? String(calc.value) : inr(Math.abs(calc.value));
+  let text = answer.trim();
+  if (!digits(text).includes(digits(quoted))) {
+    const sideWord = side === "losses" ? "loss" : side === "gains" ? "gain" : "figure";
+    const what =
+      op0 === "count" ? `number of ${side ?? "figures"}`
+      : op0 === "average" ? `average ${sideWord}`
+      : op0 === "max" ? `largest ${sideWord}`
+      : op0 === "min" ? `smallest ${sideWord}`
+      : side ? `total of the ${side}` : "total";
+    text =
+      `The ${what} is ${op === "count" ? calc.value.toLocaleString("en-IN") : `₹${inr(side === "losses" ? Math.abs(calc.value) : calc.value)}`}, ` +
+      `calculated from ${rows.length} figure${rows.length === 1 ? "" : "s"} on ${sources.length} page${sources.length === 1 ? "" : "s"}` +
+      `${deductRows.length ? `, after deducting ₹${inr(round2(deducted))} of ${deductKinds.join(" and ").replaceAll("_", " ")} from ₹${inr(round2(gross))}` : ""}` +
+      `${op === "sum" && (calc.gains || calc.losses) ? ` (gains ₹${inr(calc.gains)}, losses ₹${inr(calc.losses)})` : ""}.`;
+  }
+  return { answer: text, meta: { sources, calc, found: true } };
 }
 
 // --------------------------------------------------------------------- lookup

@@ -26,7 +26,7 @@ export async function parseFile(bytes: Buffer, filename: string): Promise<Parsed
       return { kind: "word", pages: splitText(value) };
     }
     case "csv":
-      return { kind: "csv", pages: splitLines(bytes.toString("utf8"), ROWS_PER_PAGE) };
+      return { kind: "csv", pages: splitLines(csvToTabs(bytes.toString("utf8")), ROWS_PER_PAGE) };
     case "txt":
     case "md":
       return { kind: "text", pages: splitText(bytes.toString("utf8")) };
@@ -86,6 +86,33 @@ function cellText(v: unknown): string {
     return "";
   }
   return String(v);
+}
+
+/** CSV rows to tab-separated cells (handles quoted fields), so numbers stand alone like Excel cells. */
+function csvToTabs(text: string): string {
+  return text
+    .replace(/\r/g, "")
+    .split("\n")
+    .map((line) => {
+      const cells: string[] = [];
+      let cur = "";
+      let quoted = false;
+      for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        if (ch === '"') {
+          if (quoted && line[i + 1] === '"') {
+            cur += '"';
+            i++;
+          } else quoted = !quoted;
+        } else if (ch === "," && !quoted) {
+          cells.push(cur.trim());
+          cur = "";
+        } else cur += ch;
+      }
+      cells.push(cur.trim());
+      return cells.join("\t");
+    })
+    .join("\n");
 }
 
 function splitText(text: string): string[] {
