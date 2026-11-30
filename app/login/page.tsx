@@ -1,0 +1,51 @@
+import Image from "next/image";
+import { redirect } from "next/navigation";
+import { currentUser } from "@/lib/auth";
+import { db } from "@/lib/db";
+import { LoginForm } from "@/components/LoginForm";
+import { LoginBackdrop } from "@/components/LoginBackdrop";
+import { ROLE_LABEL } from "@/lib/format";
+
+export const metadata = { title: "Sign in" };
+
+export default async function LoginPage() {
+  if (await currentUser()) redirect("/");
+  // Seeded fictional accounts, shown as one-click shortcuts (this app only runs locally).
+  const demo = db()
+    .prepare("SELECT name, email, role FROM users WHERE email LIKE '%@firmflow.local' AND active = 1 ORDER BY id")
+    .all() as { name: string; email: string; role: string }[];
+
+  return (
+    <div className="relative isolate flex min-h-screen items-center justify-center overflow-hidden px-5 py-12">
+      <LoginBackdrop />
+      <div className="grid w-full max-w-5xl items-center gap-12 lg:grid-cols-[1.1fr_1fr]">
+        <div>
+          <div className="flex items-center gap-3 text-2xl font-extrabold tracking-tight">
+            <span className="grid size-11 place-items-center rounded-full bg-white shadow-sm">
+              <Image src="/logo.png" alt="" width={40} height={40} priority />
+            </span>
+            FirmFlow
+          </div>
+          <h1 className="mt-8 text-balance text-4xl font-extrabold leading-[1.08] tracking-tight sm:text-5xl">
+            Assign the work. Review it. <span className="text-indigo-600">Find any client detail.</span>
+          </h1>
+          <p className="mt-5 max-w-lg text-lg leading-relaxed text-slate-600">
+            One workspace for partners, managers and staff: engagements, approvals, job conversations and a
+            document assistant that answers from your files, with page references.
+          </p>
+          <ul className="mt-7 space-y-2 text-sm font-bold text-emerald-700">
+            {["Approvals recorded with who and when", "Answers cite the page they came from", "Runs on this PC; files stay local"].map((t) => (
+              <li key={t} className="flex items-center gap-2">
+                <span className="grid size-5 place-items-center rounded-full bg-emerald-600 text-[11px] text-white" aria-hidden>
+                  ✓
+                </span>
+                {t}
+              </li>
+            ))}
+          </ul>
+        </div>
+        <LoginForm demo={demo.map((d) => ({ ...d, roleLabel: ROLE_LABEL[d.role] }))} />
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,10 @@
+{
+  "file": "samples/trading-statement-fy26.pdf",
+  "pages": 20,
+  "trade_rows": 240,
+  "total_net_pl": 258992.38,
+  "total_gains": 853151.4,
+  "total_losses": -594159.02,
+  "total_charges": 7993.44,
+  "net_after_charges": 250998.94
+}

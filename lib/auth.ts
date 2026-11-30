@@ -1,0 +1,82 @@
+import "server-only";
+import { createHash, randomBytes } from "node:crypto";
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
+import { db, now } from "./db";
+import { verifyPassword } from "./password";
+
+export type Role = "admin" | "partner" | "manager" | "staff";
+export type User = {
+  id: number;
+  name: string;
+  email: string;
+  role: Role;
+  title: string;
+  department: string;
+};
+
+const COOKIE = "ff_session";
+const TTL_MS = 7 * 86_400_000;
+const sha256 = (s: string) => createHash("sha256").update(s).digest("hex");
+
+/** Returns the user if the email/password match an active account. */
+export function checkLogin(email: string, password: string): User | null {
+  const row = db()
+    .prepare("SELECT * FROM users WHERE email = ? AND active = 1")
+    .get(email.trim().toLowerCase()) as (User & { password_hash: string }) | undefined;
+  if (!row || !verifyPassword(password, row.password_hash)) return null;
+  return toUser(row);
+}
+
+/** Creates a session and sets the cookie. Call from a Route Handler. */
+export async function startSession(userId: number) {
+  const token = randomBytes(32).toString("base64url");
+  db().prepare("DELETE FROM sessions WHERE expires_at < ?").run(now());
+  db()
+    .prepare("INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (?,?,?)")
+    .run(sha256(token), userId, now() + TTL_MS);
+  (await cookies()).set(COOKIE, token, {
+    httpOnly: true,
+    sameSite: "lax",
+    path: "/",
+    maxAge: TTL_MS / 1000,
+  });
+}
+
+export async function endSession() {
+  const store = await cookies();
+  const token = store.get(COOKIE)?.value;
+  if (token) db().prepare("DELETE FROM sessions WHERE token_hash = ?").run(sha256(token));
+  store.delete(COOKIE);
+}
+
+/** The signed-in user, or null. Works in Server Components and Route Handlers. */
+export async function currentUser(): Promise<User | null> {
+  const token = (await cookies()).get(COOKIE)?.value;
+  if (!token) return null;
+  const row = db()
+    .prepare(
+      `SELECT u.* FROM sessions s JOIN users u ON u.id = s.user_id
+       WHERE s.token_hash = ? AND s.expires_at > ? AND u.active = 1`,
+    )
+    .get(sha256(token), now()) as User | undefined;
+  return row ? toUser(row) : null;
+}
+
+/** For pages: the signed-in user, or a redirect to /login. */
+export async function requireUser(): Promise<User> {
+  const user = await currentUser();
+  if (!user) redirect("/login");
+  return user;
+}
+
+function toUser(row: User): User {
+  return {
+    id: row.id,
+    name: row.name,
+    email: row.email,
+    role: row.role,
+    title: row.title,
+    department: row.department,
+  };
+}

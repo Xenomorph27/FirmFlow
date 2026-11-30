@@ -1,0 +1,117 @@
+import "server-only";
+import fs from "node:fs";
+import path from "node:path";
+import { randomUUID } from "node:crypto";
+import { db, now, plain, plainOne, tx, UPLOAD_DIR } from "./db";
+import type { User } from "./auth";
+import { badRequest, forbidden, notFound } from "./http";
+import { getEngagement, visibleWhere } from "./access";
+import { parseFile, UnsupportedFile } from "./docs/parse";
+import { kickIndexer } from "./docs/indexer";
+
+export type DocumentRow = {
+  id: number;
+  engagement_id: number | null;
+  engagement_title: string | null;
+  owner_id: number;
+  owner_name: string;
+  filename: string;
+  kind: string;
+  page_count: number;
+  status: "queued" | "indexing" | "ready" | "failed";
+  error: string;
+  created_at: number;
+  pages_done: number;
+  pages_failed: number;
+};
+
+export const MAX_UPLOAD_BYTES = 25 * 1024 * 1024;
+
+const DOC_SELECT = `
+  SELECT d.id, d.engagement_id, e.title AS engagement_title, d.owner_id, u.name AS owner_name,
+         d.filename, d.kind, d.page_count, d.status, d.error, d.created_at,
+         (SELECT COUNT(*) FROM doc_pages p WHERE p.doc_id = d.id AND p.status = 'done') AS pages_done,
+         (SELECT COUNT(*) FROM doc_pages p WHERE p.doc_id = d.id AND p.status = 'failed') AS pages_failed
+  FROM documents d
+  JOIN users u ON u.id = d.owner_id
+  LEFT JOIN engagements e ON e.id = d.engagement_id`;
+
+/** A user sees their own personal files, and files on engagements they can see. */
+function docVisible(user: User): { sql: string; args: number[] } {
+  const v = visibleWhere(user);
+  return {
+    sql: `((d.engagement_id IS NULL AND d.owner_id = ?) OR (d.engagement_id IS NOT NULL AND ${v.sql}))`,
+    args: [user.id, ...v.args],
+  };
+}
+
+export function listDocuments(user: User, engagementId?: number): DocumentRow[] {
+  const v = docVisible(user);
+  const extra = engagementId ? " AND d.engagement_id = ?" : "";
+  return plain<DocumentRow>(
+    db()
+      .prepare(`${DOC_SELECT} WHERE ${v.sql}${extra} ORDER BY d.created_at DESC`)
+      .all(...v.args, ...(engagementId ? [engagementId] : [])),
+  );
+}
+
+export function getDocument(user: User, docId: number): DocumentRow {
+  const v = docVisible(user);
+  const row = plainOne<DocumentRow>(db().prepare(`${DOC_SELECT} WHERE d.id = ? AND ${v.sql}`).get(docId, ...v.args));
+  if (!row) throw notFound("Document not found.");
+  return row;
+}
+
+/** Saves the file, splits it into pages and queues it for indexing. */
+export async function saveUpload(user: User, file: File, engagementId: number | null): Promise<number> {
+  if (engagementId) getEngagement(user, engagementId); // 404 if not visible
+  if (file.size === 0) throw badRequest("The file is empty.");
+  if (file.size > MAX_UPLOAD_BYTES) throw badRequest("Files can be up to 25 MB.");
+
+  const bytes = Buffer.from(await file.arrayBuffer());
+  let parsed;
+  try {
+    parsed = await parseFile(bytes, file.name);
+  } catch (e) {
+    if (e instanceof UnsupportedFile) throw badRequest(e.message);
+    throw badRequest("This file couldn't be read.");
+  }
+
+  const ext = path.extname(file.name).toLowerCase().replace(/[^.a-z0-9]/g, "");
+  const storedName = `${randomUUID()}${ext}`;
+  fs.writeFileSync(path.join(UPLOAD_DIR, storedName), bytes);
+
+  const docId = tx(() => {
+    const id = Number(
+      db()
+        .prepare(
+          "INSERT INTO documents (engagement_id, owner_id, filename, stored_name, kind, page_count, status, created_at) VALUES (?,?,?,?,?,?, 'queued', ?)",
+        )
+        .run(engagementId, user.id, file.name.slice(0, 200), storedName, parsed.kind, parsed.pages.length, now())
+        .lastInsertRowid,
+    );
+    const addPage = db().prepare("INSERT INTO doc_pages (doc_id, page_no, text) VALUES (?,?,?)");
+    parsed.pages.forEach((text, i) => addPage.run(id, i + 1, text));
+    if (engagementId) {
+      db()
+        .prepare("INSERT INTO events (engagement_id, user_id, action, detail, created_at) VALUES (?,?,?,?,?)")
+        .run(engagementId, user.id, "document_uploaded", file.name, now());
+    }
+    return id;
+  });
+  kickIndexer();
+  return docId;
+}
+
+export function deleteDocument(user: User, docId: number) {
+  const doc = getDocument(user, docId);
+  if (doc.owner_id !== user.id && user.role !== "admin") throw forbidden("Only the uploader or an admin can delete this file.");
+  const row = db().prepare("SELECT stored_name FROM documents WHERE id = ?").get(docId) as { stored_name: string };
+  db().prepare("DELETE FROM documents WHERE id = ?").run(docId);
+  fs.rmSync(path.join(UPLOAD_DIR, row.stored_name), { force: true });
+}
+
+export function storedPath(docId: number): string {
+  const row = db().prepare("SELECT stored_name FROM documents WHERE id = ?").get(docId) as { stored_name: string };
+  return path.join(UPLOAD_DIR, row.stored_name);
+}

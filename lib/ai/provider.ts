@@ -1,0 +1,107 @@
+import "server-only";
+
+/**
+ * The AI connector. Default is the local Ollama model, so documents never leave the PC.
+ * Settings (all optional) go in .env.local:
+ *   AI_PROVIDER=ollama | anthropic
+ *   OLLAMA_URL=http://localhost:11434   OLLAMA_MODEL=qwen3.5:9b   OLLAMA_NUM_CTX=16384
+ *   ANTHROPIC_API_KEY=...               ANTHROPIC_MODEL=claude-sonnet-5-5
+ */
+export type ChatMessage = { role: "system" | "user" | "assistant"; content: string };
+export type JsonSchema = Record<string, unknown>;
+
+export class AiUnavailable extends Error {}
+
+const provider = () => (process.env.AI_PROVIDER ?? "ollama").toLowerCase();
+const ollamaUrl = () => process.env.OLLAMA_URL ?? "http://localhost:11434";
+export const ollamaModel = () => process.env.OLLAMA_MODEL ?? "qwen3.5:9b";
+
+/** Plain-text completion. */
+export async function chat(messages: ChatMessage[], opts: { maxTokens?: number } = {}): Promise<string> {
+  return provider() === "anthropic" ? anthropic(messages, undefined, opts.maxTokens) : ollama(messages);
+}
+
+/** Completion constrained to a JSON schema; returns the parsed object. */
+export async function chatJson<T>(messages: ChatMessage[], schema: JsonSchema): Promise<T> {
+  const raw =
+    provider() === "anthropic" ? await anthropic(messages, schema) : await ollama(messages, schema);
+  const cleaned = raw.trim().replace(/^```(?:json)?\s*|\s*```$/g, "");
+  try {
+    return JSON.parse(cleaned) as T;
+  } catch {
+    throw new Error("The model did not return valid JSON.");
+  }
+}
+
+/** Short description of the active engine and whether it is reachable. */
+export async function aiStatus(): Promise<{ ok: boolean; engine: string; detail: string }> {
+  if (provider() === "anthropic") {
+    const ok = Boolean(process.env.ANTHROPIC_API_KEY);
+    return {
+      ok,
+      engine: `Claude API (${process.env.ANTHROPIC_MODEL ?? "claude-sonnet-5-5"})`,
+      detail: ok ? "API key set; documents are sent to Anthropic." : "ANTHROPIC_API_KEY is not set.",
+    };
+  }
+  const engine = `Local model (${ollamaModel()})`;
+  try {
+    const res = await fetch(`${ollamaUrl()}/api/tags`, { signal: AbortSignal.timeout(3000) });
+    const tags = (await res.json()) as { models?: { name: string }[] };
+    const has = tags.models?.some((m) => m.name === ollamaModel() || m.name === `${ollamaModel()}:latest`);
+    return has
+      ? { ok: true, engine, detail: "Running on this PC; documents stay local." }
+      : { ok: false, engine, detail: `Ollama is running but the model isn't installed. Run: ollama pull ${ollamaModel()}` };
+  } catch {
+    return { ok: false, engine, detail: "Ollama isn't running. Start the Ollama app, then try again." };
+  }
+}
+
+async function ollama(messages: ChatMessage[], schema?: JsonSchema): Promise<string> {
+  let res: Response;
+  try {
+    res = await fetch(`${ollamaUrl()}/api/chat`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: ollamaModel(),
+        messages,
+        stream: false,
+        think: false,
+        format: schema,
+        keep_alive: "30m",
+        // The default context window is small and silently truncates long pages.
+        options: { num_ctx: Number(process.env.OLLAMA_NUM_CTX ?? 16384), temperature: 0 },
+      }),
+      signal: AbortSignal.timeout(10 * 60_000),
+    });
+  } catch {
+    throw new AiUnavailable("Can't reach Ollama. Is the Ollama app running?");
+  }
+  const json = (await res.json().catch(() => ({}))) as { message?: { content?: string }; error?: string };
+  if (!res.ok || json.error) throw new AiUnavailable(json.error ?? `Ollama returned ${res.status}.`);
+  return json.message?.content ?? "";
+}
+
+async function anthropic(messages: ChatMessage[], schema?: JsonSchema, maxTokens = 2048): Promise<string> {
+  const key = process.env.ANTHROPIC_API_KEY;
+  if (!key) throw new AiUnavailable("ANTHROPIC_API_KEY is not set in .env.local.");
+  const system = messages.filter((m) => m.role === "system").map((m) => m.content);
+  if (schema) system.push(`Reply with JSON only, matching this JSON schema:\n${JSON.stringify(schema)}`);
+  const res = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01" },
+    body: JSON.stringify({
+      model: process.env.ANTHROPIC_MODEL ?? "claude-sonnet-5-5",
+      max_tokens: maxTokens,
+      system: system.join("\n\n"),
+      messages: messages.filter((m) => m.role !== "system").map((m) => ({ role: m.role, content: m.content })),
+    }),
+    signal: AbortSignal.timeout(5 * 60_000),
+  });
+  const json = (await res.json().catch(() => ({}))) as {
+    content?: { type: string; text?: string }[];
+    error?: { message?: string };
+  };
+  if (!res.ok) throw new AiUnavailable(json.error?.message ?? `Claude API returned ${res.status}.`);
+  return (json.content ?? []).map((c) => c.text ?? "").join("");
+}
