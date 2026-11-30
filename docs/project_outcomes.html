@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>FirmFlow - Project Outcomes for CA Firms</title>
+<style>
+  @page { size: A4; margin: 14mm 14mm 14mm 14mm; }
+  * { box-sizing: border-box; }
+  body { font-family: "Segoe UI", Arial, sans-serif; font-size: 8.6pt; line-height: 1.32; color: #000; background: #fff; margin: 0; }
+  h1 { font-size: 16pt; margin: 0 0 2px; letter-spacing: -0.2px; }
+  h2 { font-size: 10.5pt; margin: 11px 0 4px; padding-bottom: 2px; border-bottom: 1.2px solid #000; text-transform: uppercase; letter-spacing: 0.4px; }
+  h3 { font-size: 9pt; margin: 8px 0 3px; }
+  p { margin: 0 0 4px; }
+  .meta { font-size: 8pt; margin-bottom: 6px; }
+  table { width: 100%; border-collapse: collapse; margin: 2px 0 4px; page-break-inside: auto; }
+  tr { page-break-inside: avoid; }
+  th, td { border: 0.6px solid #000; padding: 2.2px 4px; text-align: left; vertical-align: top; }
+  th { font-weight: 700; background: #fff; border-bottom: 1.2px solid #000; }
+  td.c { white-space: nowrap; }
+  ol, ul { margin: 2px 0 4px 16px; padding: 0; }
+  li { margin: 0 0 1.5px; }
+  .note { font-size: 7.6pt; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .box { border: 1px solid #000; padding: 5px 7px; }
+  .avoid { page-break-inside: avoid; }
+</style>
+</head>
+<body>
+
+<h1>FirmFlow: Project Outcomes for CA Firms</h1>
+<p class="meta">LambTech · Working document · 30 November 2026 · Scope: what FirmFlow automates and manages for a Chartered Accountant firm</p>
+
+<h2>1. Purpose</h2>
+<p>A CA firm handles the same statutory work for many clients on fixed cycles, plus one-off analysis that each client needs at different times. FirmFlow covers both through two kinds of automation, and manages who does the work, who reviews it, and when it is ready to bill.</p>
+
+<table>
+  <tr><th style="width:15%">Type</th><th style="width:21%">What it covers</th><th style="width:16%">How it starts</th><th>How FirmFlow runs it</th><th style="width:17%">Result</th></tr>
+  <tr><td><b>Standard automation</b></td><td>Repetitive statutory work every client has: GST returns, TDS, ROC filings, income tax returns, audits.</td><td>Automatically, from each client's compliance profile and the statutory calendar.</td><td>Generates each client's compliance calendar, creates the tasks before each due date, assigns the client's team, requests data, prepares the working, routes it through staff &rarr; manager &rarr; partner review, and records the filing.</td><td>Every recurring filing tracked, prepared, reviewed and filed on time.</td></tr>
+  <tr><td><b>Special automation</b></td><td>One-off work for a client, e.g. calculating a special loss or gain from the client's records.</td><td>A manager issues a ticket to an employee.</td><td>The employee works the ticket using the client's documents and FirmFlow's document assistant, reports results in the app, and the manager resolves or reopens it.</td><td>Ad-hoc work assigned, tracked, evidenced and closed in one place.</td></tr>
+</table>
+<p><b>Example:</b> client A Pvt Ltd needs GST returns every month, TDS returns every quarter, ROC filings and an income tax return every year, and an audit on its cycle. FirmFlow creates and tracks all of these automatically (standard). When A Pvt Ltd asks for its capital gain or loss on a share portfolio, the manager raises a ticket to an employee (special).</p>
+
+<h2>2. Standard automation: the compliance catalogue</h2>
+<p>Recurring work FirmFlow will schedule and manage per client. Each item applies only if the client's profile makes it applicable. Dates are the usual statutory due dates; government extensions override them.</p>
+
+<h3>A. GST</h3>
+<table>
+  <tr><th style="width:23%">Compliance</th><th style="width:20%">Applies to</th><th style="width:13%">Frequency</th><th style="width:16%">Usual due date</th><th>What FirmFlow automates</th></tr>
+  <tr><td>GSTR-1 (outward supplies)</td><td>Regular taxpayers</td><td>Monthly or quarterly (QRMP)</td><td>11th / 13th of next month</td><td>Sales data import, invoice and HSN checks, draft for review</td></tr>
+  <tr><td>IFF (B2B invoices, QRMP)</td><td>QRMP taxpayers, optional</td><td>Months 1-2 of quarter</td><td>13th</td><td>B2B invoice list for upload</td></tr>
+  <tr><td>GSTR-2B ITC reconciliation</td><td>All regular taxpayers</td><td>Monthly</td><td>Before GSTR-3B</td><td>Purchase register vs 2B match; mismatch and missing-invoice list</td></tr>
+  <tr><td>GSTR-3B (summary return and tax)</td><td>Regular taxpayers</td><td>Monthly or quarterly</td><td>20th / 22nd or 24th</td><td>Tax and eligible ITC computation, challan draft</td></tr>
+  <tr><td>PMT-06 (tax payment)</td><td>QRMP taxpayers</td><td>Months 1-2 of quarter</td><td>25th</td><td>Amount due and payment reminder</td></tr>
+  <tr><td>CMP-08 / GSTR-4</td><td>Composition taxpayers</td><td>Quarterly / annual</td><td>18th / 30 April</td><td>Turnover and tax statement</td></tr>
+  <tr><td>GSTR-7 / GSTR-8</td><td>GST TDS deductors / e-commerce operators</td><td>Monthly</td><td>10th</td><td>Deduction / collection statement</td></tr>
+  <tr><td>GSTR-9 annual return</td><td>Mandatory above &#8377;2 crore turnover</td><td>Annual</td><td>31 December</td><td>Year summary built from monthly returns; difference report</td></tr>
+  <tr><td>GSTR-9C reconciliation</td><td>Turnover above &#8377;5 crore</td><td>Annual</td><td>31 December</td><td>Books vs GSTR-9 reconciliation</td></tr>
+  <tr><td>LUT (RFD-11)</td><td>Exporters without IGST payment</td><td>Annual</td><td>Before the year starts</td><td>Renewal reminder and draft</td></tr>
+</table>
+
+<h3>B. Income tax, TDS and TCS</h3>
+<table>
+  <tr><th style="width:23%">Compliance</th><th style="width:20%">Applies to</th><th style="width:13%">Frequency</th><th style="width:16%">Usual due date</th><th>What FirmFlow automates</th></tr>
+  <tr><td>TDS / TCS deposit</td><td>All deductors and collectors</td><td>Monthly</td><td>7th (March: 30 April)</td><td>Deduction computation from payments; challan reminder</td></tr>
+  <tr><td>TDS and TCS quarterly statements</td><td>All deductors and collectors</td><td>Quarterly</td><td>31 Jul, 31 Oct, 31 Jan, 31 May</td><td>Deductee data, PAN checks, statement preparation</td></tr>
+  <tr><td>TDS / TCS certificates</td><td>All deductors and collectors</td><td>Quarterly / annual</td><td>After statement; salary 15 June</td><td>Bulk generation and dispatch tracking</td></tr>
+  <tr><td>Advance tax</td><td>Liability over &#8377;10,000</td><td>4 instalments</td><td>15 Jun, 15 Sep, 15 Dec, 15 Mar</td><td>Estimate from books; instalment reminders</td></tr>
+  <tr><td>Property TDS (joint buyers)</td><td>Buyers of property of &#8377;50 lakh or more</td><td>Per instalment</td><td>30 days from month end</td><td>Split by ownership share; challan and certificate queue</td></tr>
+  <tr><td>ITR: individuals, non-business</td><td>ITR-1 and ITR-2 filers</td><td>Annual</td><td>31 July</td><td>Document checklist, computation draft, review</td></tr>
+  <tr><td>ITR: business, non-audit</td><td>ITR-3 and ITR-4 filers</td><td>Annual</td><td>31 August</td><td>Same, from books of account</td></tr>
+  <tr><td>Tax audit report</td><td>Above tax-audit turnover limits</td><td>Annual</td><td>30 September</td><td>Audit checklist, schedules, review trail</td></tr>
+  <tr><td>ITR: audit / transfer pricing</td><td>Audit cases / TP cases</td><td>Annual</td><td>31 October / 30 November</td><td>Linked to audit completion</td></tr>
+</table>
+<p class="note">From 1 April 2026 the Income-tax Act, 2025 applies, with renumbered forms and sections; transactions before that date stay under the 1961 Act. FirmFlow stores the correct form for each period.</p>
+
+<h3>C. Company and LLP (ROC / MCA)</h3>
+<table>
+  <tr><th style="width:23%">Compliance</th><th style="width:20%">Applies to</th><th style="width:13%">Frequency</th><th style="width:16%">Usual due date</th><th>What FirmFlow automates</th></tr>
+  <tr><td>Board meetings</td><td>Companies</td><td>At least 4 a year</td><td>Gap of at most 120 days</td><td>Meeting schedule, agenda and minutes checklist</td></tr>
+  <tr><td>Annual General Meeting</td><td>Companies</td><td>Annual</td><td>Within 6 months of year end (30 Sep)</td><td>AGM date drives the filings below</td></tr>
+  <tr><td>AOC-4 (financial statements)</td><td>Companies</td><td>Annual</td><td>30 days from AGM</td><td>Attachment checklist, due date from AGM</td></tr>
+  <tr><td>MGT-7 / MGT-7A (annual return)</td><td>Companies / small and one-person companies</td><td>Annual</td><td>60 days from AGM</td><td>Shareholding and director data, draft</td></tr>
+  <tr><td>ADT-1 (auditor appointment)</td><td>Companies</td><td>On appointment</td><td>15 days from AGM</td><td>Appointment and tenure tracking</td></tr>
+  <tr><td>DPT-3 (return of deposits)</td><td>Companies</td><td>Annual</td><td>30 June</td><td>Outstanding loans and receipts schedule</td></tr>
+  <tr><td>MSME-1</td><td>Companies owing micro/small enterprises over 45 days</td><td>Half-yearly</td><td>30 April, 31 October</td><td>Overdue vendor list from books</td></tr>
+  <tr><td>DIR-3-KYC-Web</td><td>Every director (DIN holder)</td><td>Once every 3 years (since 31 Mar 2026)</td><td>30 June</td><td>Per-director cycle tracking</td></tr>
+  <tr><td>LLP Form 11 / Form 8</td><td>LLPs</td><td>Annual</td><td>30 May / 30 October</td><td>Annual return and accounts statement</td></tr>
+</table>
+
+<h3>D. Payroll, accounting and audit</h3>
+<table>
+  <tr><th style="width:23%">Compliance / work</th><th style="width:20%">Applies to</th><th style="width:13%">Frequency</th><th style="width:16%">Usual due date</th><th>What FirmFlow automates</th></tr>
+  <tr><td>PF (ECR) and ESI contributions</td><td>Covered establishments</td><td>Monthly</td><td>15th</td><td>Payroll-based amounts, reminders</td></tr>
+  <tr><td>Professional tax</td><td>Employers in levying states</td><td>Monthly / annual</td><td>As per state</td><td>State-wise schedule per client</td></tr>
+  <tr><td>Bookkeeping and bank reconciliation</td><td>Accounting clients</td><td>Monthly</td><td>Firm's own cut-off</td><td>Statement import, unmatched entries list</td></tr>
+  <tr><td>MIS / management reports</td><td>Retainer clients</td><td>Monthly / quarterly</td><td>Agreed with client</td><td>Report task and review</td></tr>
+  <tr><td>Statutory audit</td><td>Companies (and as required by law)</td><td>Annual</td><td>Before AGM</td><td>Audit program, document requests, review trail</td></tr>
+  <tr><td>Internal, stock, concurrent audits</td><td>As engaged</td><td>Quarterly / half-yearly / as agreed</td><td>Per engagement letter</td><td>Recurring engagement on the agreed cycle</td></tr>
+</table>
+
+<h3>How every standard automation runs</h3>
+<ol>
+  <li><b>Client profile:</b> entity type, GST scheme and turnover, TDS/TCS applicability, PF/ESI, state, audit requirement, financial year and AGM date.</li>
+  <li><b>Compliance calendar:</b> FirmFlow lists every applicable filing for the year with its due date.</li>
+  <li><b>Task creation:</b> a task is created a set number of days before each due date and assigned to the client's default staff, manager and partner.</li>
+  <li><b>Data request:</b> a checklist of required documents and data is raised for the client; missing items are visible to the team.</li>
+  <li><b>Preparation:</b> automated working where possible (2B reconciliation, TDS computation, figures read from uploaded documents with page references).</li>
+  <li><b>Review:</b> staff submit, the manager approves or returns with a reason, the partner gives final approval. Every step is recorded with who and when.</li>
+  <li><b>Filing record:</b> acknowledgement number (ARN) and proof attached; overdue items escalate; completed work moves to ready-to-bill.</li>
+</ol>
+
+<h2>3. Special automation: tickets</h2>
+<p>For work that is not on a statutory cycle. Managed as tickets inside FirmFlow.</p>
+<div class="two">
+<div>
+<table>
+  <tr><th style="width:22%">Stage</th><th style="width:20%">Who</th><th>What happens</th></tr>
+  <tr><td>1. Raised</td><td>Manager</td><td>Issues a ticket: client, question, data or documents, assignee, deadline, priority.</td></tr>
+  <tr><td>2. In progress</td><td>Employee</td><td>Works from the client's records using the document assistant and calculations in FirmFlow.</td></tr>
+  <tr><td>3. Reported</td><td>Employee</td><td>Posts the result, working papers and source pages; marks the ticket ready for review.</td></tr>
+  <tr><td>4. Reviewed</td><td>Manager</td><td>Resolves the ticket, or reopens it with a reason.</td></tr>
+  <tr><td>5. Closed</td><td>Manager / partner</td><td>Result saved to the client record; billable if chargeable.</td></tr>
+</table>
+<p class="note">Ticket record: number, client, title, description, attached documents, assignee, due date, priority, status, time spent, result, reviewer, full history.</p>
+</div>
+<div class="box">
+<b>Typical special automation tickets</b>
+<ul>
+  <li>Capital gain or loss from broker contract notes and P&amp;L statements</li>
+  <li>Special profit or loss on a transaction, project or asset sale</li>
+  <li>Review of brought-forward losses and set-off</li>
+  <li>Ledger vs bank, GST or TDS mismatch investigation</li>
+  <li>Reply working for GST or income tax notices</li>
+  <li>Refund claim working (GST or income tax)</li>
+  <li>Foreign remittance certification (15CA / 15CB)</li>
+  <li>Due diligence data extraction from agreements and records</li>
+  <li>Projections, valuation support and loan documentation</li>
+</ul>
+</div>
+</div>
+
+<h2>4. Outcomes the firm will see</h2>
+<table class="avoid">
+  <tr><th style="width:30%">Outcome</th><th>How it is measured in FirmFlow</th></tr>
+  <tr><td>No missed statutory due dates</td><td>Filings completed on or before the due date, per client and per month</td></tr>
+  <tr><td>Less manual preparation</td><td>Time from data received to filing, before and after FirmFlow</td></tr>
+  <tr><td>Clear ownership and review</td><td>Open items per person; returned work and reasons; time waiting for review</td></tr>
+  <tr><td>Ad-hoc work under control</td><td>Tickets raised, resolved, reopened and average turnaround</td></tr>
+  <tr><td>Faster billing</td><td>Approved work not yet invoiced, and its value</td></tr>
+</table>
+<p class="note">Measure a baseline in the first month before comparing; no improvement figures are assumed here.</p>
+
+<h2>5. Status</h2>
+<table class="avoid">
+  <tr><th style="width:50%">Working in the current pilot build</th><th>To be built for this plan</th></tr>
+  <tr><td>
+    <ul>
+      <li>Login with partner, manager, staff and admin roles</li>
+      <li>Client engagements, tasks and assignments</li>
+      <li>Staff &rarr; manager &rarr; partner approval with full history</li>
+      <li>Conversation on each engagement</li>
+      <li>Document assistant: answers from uploaded files with page references</li>
+      <li>Draft invoices for approved work (never sent automatically)</li>
+    </ul>
+  </td><td>
+    <ul>
+      <li>Client compliance profiles and the auto-generated compliance calendar</li>
+      <li>Recurring task creation and due-date reminders</li>
+      <li>Special automation tickets (raise, report, resolve, reopen)</li>
+      <li>Client document requests and filing proof (ARN) capture</li>
+      <li>Dashboards for the outcomes in section 4</li>
+    </ul>
+  </td></tr>
+</table>
+<p class="note">Due dates reflect the statutory calendar as of November 2026 and are subject to extensions notified on the GST portal, incometax.gov.in and the MCA portal. FirmFlow prepares and tracks work; filing on government portals is done by the firm.</p>
+
+</body>
+</html>
