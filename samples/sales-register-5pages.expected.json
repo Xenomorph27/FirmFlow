@@ -1,0 +1,17 @@
+{
+  "pages": 5,
+  "bills": 50,
+  "total_sales": 2788137,
+  "biggest_bill": {
+    "amount": 158769,
+    "bill": "AW1030",
+    "customer": "Metro Corp"
+  },
+  "sales_by_customer": {
+    "Metro Corp": 746841,
+    "Iyer and Sons": 717418,
+    "Shree Ganesh Stores": 658292,
+    "Blue Lotus Cafe": 305846,
+    "Kapoor Traders": 359740
+  }
+}

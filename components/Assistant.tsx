@@ -356,33 +356,9 @@ function AnswerBubble({ msg, onOpenPage }: { msg: Msg; onOpenPage: (n: number) =
   const { calc, sources = [], found } = msg.meta;
   return (
     <div className="max-w-[92%] space-y-3">
-      {calc && (
-        <div className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-4 py-3">
-          <p className="font-mono text-[11px] uppercase tracking-wider text-emerald-300">Calculated by code, not by the AI</p>
-          <p className="mt-1 font-mono text-2xl font-bold text-white">
-            {calc.operation === "count" ? calc.value.toLocaleString("en-IN") : inr(calc.value)}
-          </p>
-          {calc.deducted !== undefined && calc.gross !== undefined && (
-            <p className="mt-1 font-mono text-xs text-slate-200">
-              {inr(calc.gross)} gross − {inr(calc.deducted)} {(calc.deductedKinds ?? []).join(" + ").replaceAll("_", " ")}
-            </p>
-          )}
-          {calc.warning && <p className="mt-2 rounded-lg bg-amber-500/15 px-3 py-2 text-xs font-semibold text-amber-200">⚠ {calc.warning}</p>}
-          <p className="mt-1 text-xs text-slate-300">
-            {calc.operation} of {calc.count} figure{calc.count === 1 ? "" : "s"} ({calc.kinds.join(", ").replaceAll("_", " ") || "all kinds"}
-            {calc.keywords.length ? `; labels with "${calc.keywords.join('", "')}"` : ""}
-            {calc.scope ? `; ${calc.scope}` : ""})
-            {calc.operation === "sum" && (calc.gains !== 0 || calc.losses !== 0) && (
-              <>
-                {" · "}
-                <span className="text-emerald-300">+{inr(calc.gains)}</span> / <span className="text-rose-300">{inr(calc.losses)}</span>
-              </>
-            )}
-          </p>
-        </div>
-      )}
       <div className={`rounded-2xl rounded-tl-sm px-4 py-3 ${found === false ? "border border-amber-500/40 bg-amber-500/10" : "bg-slate-800"}`}>
         <RichText text={msg.content} onOpenPage={onOpenPage} />
+        {calc?.warning && <p className="mt-2 text-xs text-amber-300">{calc.warning}</p>}
       </div>
       {sources.length > 0 && (
         <div className="flex flex-wrap items-center gap-1.5">
