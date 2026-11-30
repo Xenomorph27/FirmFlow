@@ -353,13 +353,11 @@ function Chat({ doc, onDeleted }: { doc: DocumentRow; onDeleted: () => void }) {
 }
 
 function AnswerBubble({ msg, onOpenPage }: { msg: Msg; onOpenPage: (n: number) => void }) {
-  const { calc, sources = [], found } = msg.meta;
+  const { sources = [], found } = msg.meta;
   return (
     <div className="max-w-[92%] space-y-3">
       <div className={`rounded-2xl rounded-tl-sm px-4 py-3 ${found === false ? "border border-amber-500/40 bg-amber-500/10" : "bg-slate-800"}`}>
-        <RichText text={msg.content} onOpenPage={onOpenPage} />
-        {calc?.warning && <p className="mt-2 text-xs text-amber-300">{calc.warning}</p>}
-      </div>
+        <RichText text={msg.content} onOpenPage={onOpenPage} />      </div>
       {sources.length > 0 && (
         <div className="flex flex-wrap items-center gap-1.5">
           <span className="text-xs text-slate-400">Sources:</span>

@@ -70,7 +70,7 @@ export function LoginForm({ demo }: { demo: Demo[] }) {
 
       {demo.length > 0 && (
         <div className="mt-7 border-t border-slate-100 pt-5">
-          <p className="font-mono text-xs uppercase tracking-wider text-slate-500">Demo accounts (fictional)</p>
+          <p className="font-mono text-xs uppercase tracking-wider text-slate-500">Demo accounts</p>
           <div className="mt-3 grid gap-2 sm:grid-cols-2">
             {demo.map((d) => (
               <button
