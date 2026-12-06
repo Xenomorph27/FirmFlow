@@ -119,4 +119,25 @@ Object.assign(EVENT_LABEL, {
   ticket_reported: "Result reported",
   ticket_resolved: "Resolved",
   ticket_reopened: "Reopened",
+  item_event: "Event recorded",
+  stage_done: "Stage done",
+  stage_undone: "Stage reopened",
+  form_created: "Form started",
+  form_submitted: "Form submitted",
+  form_approved: "Form approved",
+  form_returned: "Form returned",
+  invoice_drafted_ticket: "Client invoice drafted",
+  payout_drafted: "Worker payout drafted",
+  payout_approved: "Payout approved",
+  payout_paid: "Payout marked paid",
 });
+
+export const FREQUENCY_LABEL: Record<string, string> = {
+  monthly: "Monthly",
+  monthly_qrmp: "Monthly (QRMP)",
+  quarterly: "Quarterly",
+  half_yearly: "Half-yearly",
+  annual: "Annual",
+  agm: "From AGM date",
+  event: "Event-based",
+};

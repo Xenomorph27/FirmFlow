@@ -2,19 +2,19 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { HttpError } from "@/lib/http";
-import { canEditProfiles, getClient, listItems, type ItemView } from "@/lib/compliance/service";
+import { canEditProfiles, eventRulesFor, getClient, listItems, type ItemView } from "@/lib/compliance/service";
 import { canRaise, listTickets, ticketNo } from "@/lib/tickets";
 import { people } from "@/lib/queries";
 import { ENTITY_LABEL, GST_LABEL, ITEM_STATUS, PRIORITY, TICKET_STATUS, daysUntil, fmtDate } from "@/lib/format";
 import { Badge, Card, CardTitle, Empty, Eyebrow, Tabs, buttonClass } from "@/components/ui";
-import { ProfileEditor } from "@/components/compliance";
+import { EventRecorder, ProfileEditor } from "@/components/compliance";
 
 const ITR: Record<string, string> = {
   none: "Not handled",
-  non_business: "ITR-1/2 (31 Jul)",
-  business: "Business, no audit (31 Aug)",
-  audit: "Tax audit case (31 Oct)",
-  tp: "Transfer pricing (30 Nov)",
+  non_business: "ITR-1 / ITR-2",
+  business: "Business, no audit",
+  audit: "Tax audit case",
+  tp: "Transfer pricing case",
 };
 const FLAGS: [string, string][] = [
   ["gst_annual", "GSTR-9"],
@@ -27,6 +27,9 @@ const FLAGS: [string, string][] = [
   ["roc_deposits", "DPT-3"],
   ["roc_msme", "MSME-1"],
   ["payroll", "PF and ESI"],
+  ["gst_iff", "IFF"],
+  ["sft", "SFT"],
+  ["fema", "FLA / FEMA"],
 ];
 
 export default async function ClientPage({
@@ -123,6 +126,20 @@ export default async function ClientPage({
           summary={summary}
         />
       </Card>
+
+      {profile && canEditProfiles(user) && (
+        <Card className="p-6">
+          <h2 className="font-bold">Record an event</h2>
+          <p className="mb-4 mt-1 text-sm text-slate-600">
+            Event-based filings (DIR-12, PAS-3, CHG-1, MGT-14, FC-GPR…) are added when something happens. The due date is set from the
+            event date using the filing rules.
+          </p>
+          <EventRecorder
+            clientId={client.id}
+            rules={eventRulesFor(client.id).map((r) => ({ key: r.key, title: r.title, event_label: r.event_label, event_days: r.event_days }))}
+          />
+        </Card>
+      )}
 
       {profile && (
         <div className="space-y-4">

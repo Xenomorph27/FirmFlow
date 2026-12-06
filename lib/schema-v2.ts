@@ -7,7 +7,7 @@ import { fyOf, rulesFor, type Profile } from "./compliance/rules";
  * Safe to run on every start: tables use IF NOT EXISTS and the demo data is
  * only added once, to a database that still has the original demo accounts.
  */
-export const SCHEMA_VERSION = 3;
+const V2_VERSION = 3; // later versions: schema-v4.ts
 
 const SCHEMA_V2 = `
 CREATE TABLE IF NOT EXISTS client_profiles (
@@ -95,7 +95,7 @@ export function migrateV2(conn: DatabaseSync) {
   const v = (conn.prepare("PRAGMA user_version").get() as { user_version: number }).user_version;
   if (v < 2) seedV2(conn);
   if (v < 3) markDemoHistory(conn);
-  if (v < SCHEMA_VERSION) conn.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`);
+  if (v < V2_VERSION) conn.exec(`PRAGMA user_version = ${V2_VERSION}`);
 }
 
 /** Demo profiles and tickets for the three demo clients (only if they exist and have no profile yet). */

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { requireUser } from "@/lib/auth";
 import { listItems, type ItemView } from "@/lib/compliance/service";
 import { ITEM_STATUS, daysUntil, fmtDate } from "@/lib/format";
+import { AREAS } from "@/lib/compliance/rules";
 import { Badge, Card, Empty, PageHeader, Tabs, buttonClass, inputClass } from "@/components/ui";
 
 export const metadata = { title: "Compliance calendar" };
@@ -14,13 +15,12 @@ const VIEWS: { key: ItemView; label: string }[] = [
   { key: "filed", label: "Filed" },
   { key: "all", label: "Full calendar" },
 ];
-const AREAS = ["GST", "Income tax & TDS", "ROC / MCA", "Payroll", "Accounting & audit"];
 
 export default async function CompliancePage({ searchParams }: { searchParams: Promise<{ view?: string; area?: string; q?: string }> }) {
   const user = await requireUser();
   const sp = await searchParams;
   const view = (VIEWS.some((v) => v.key === sp.view) ? sp.view : "due") as ItemView;
-  const area = AREAS.includes(sp.area ?? "") ? sp.area : undefined;
+  const area = (AREAS as string[]).includes(sp.area ?? "") ? sp.area : undefined;
   const q = sp.q?.trim() || undefined;
   const items = listItems(user, { view, area, q });
   const counts = Object.fromEntries(VIEWS.filter((v) => v.key !== "all" && v.key !== "filed").map((v) => [v.key, listItems(user, { view: v.key }).length]));
@@ -31,12 +31,17 @@ export default async function CompliancePage({ searchParams }: { searchParams: P
       <PageHeader
         eyebrow="Standard automation"
         title="Compliance calendar"
-        sub="Every recurring filing for every client, generated from the client's compliance profile. Work opens a set number of days before each due date."
+        sub="Every recurring filing for every client, generated from editable due-date rules and the client's profile. Work opens a set number of days before each due date."
         action={
           user.role !== "staff" ? (
-            <Link href="/clients" className={buttonClass.ghost}>
-              Client profiles →
-            </Link>
+            <div className="flex flex-wrap gap-2">
+              <Link href="/rules" className={buttonClass.dark}>
+                Rules and extensions
+              </Link>
+              <Link href="/clients" className={buttonClass.ghost}>
+                Client profiles →
+              </Link>
+            </div>
           ) : undefined
         }
       />

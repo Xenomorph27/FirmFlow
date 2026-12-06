@@ -3,7 +3,8 @@ import { DatabaseSync } from "node:sqlite";
 import fs from "node:fs";
 import path from "node:path";
 import { hashPassword } from "./password";
-import { migrateV2, SCHEMA_VERSION } from "./schema-v2";
+import { migrateV2 } from "./schema-v2";
+import { migrateV4, SCHEMA_VERSION } from "./schema-v4";
 
 /** Everything FirmFlow stores lives under ./data (database + uploaded files). */
 /**
@@ -186,6 +187,8 @@ export function db(): DatabaseSync {
   }
   // Newer tables (compliance calendar, tickets); also runs on an already-open connection after an update.
   migrateV2(conn);
+  // CA automation rebuild: rules, templates, blueprints, ticket billing, agent.
+  migrateV4(conn);
   g.__firmflowDb = conn;
   g.__firmflowSchema = SCHEMA_VERSION;
   return conn;

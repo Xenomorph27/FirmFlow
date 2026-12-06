@@ -14,13 +14,16 @@ const CHECKS: { key: string; label: string; hint: string; group: string }[] = [
   { key: "gst_annual", label: "GSTR-9 annual return", hint: "Turnover above ₹2 crore", group: "GST" },
   { key: "gst_9c", label: "GSTR-9C reconciliation", hint: "Turnover above ₹5 crore", group: "GST" },
   { key: "gst_lut", label: "LUT renewal", hint: "Exports without paying IGST", group: "GST" },
+  { key: "gst_iff", label: "IFF (QRMP)", hint: "Uploads invoices in months 1-2", group: "GST" },
   { key: "tds", label: "TDS / TCS", hint: "Monthly deposit, quarterly statements", group: "Income tax" },
   { key: "advance_tax", label: "Advance tax", hint: "Four instalments", group: "Income tax" },
+  { key: "sft", label: "SFT (Form 61A)", hint: "Reports specified transactions", group: "Income tax" },
   { key: "statutory_audit", label: "Statutory audit", hint: "Audit completion before AGM", group: "Audit & books" },
   { key: "accounting", label: "Monthly books and MIS", hint: "Bookkeeping retainer", group: "Audit & books" },
   { key: "roc_deposits", label: "DPT-3", hint: "Return of deposits / loans", group: "Company (ROC)" },
   { key: "roc_msme", label: "MSME-1", hint: "Dues to MSEs over 45 days", group: "Company (ROC)" },
   { key: "payroll", label: "PF and ESI", hint: "Monthly contributions", group: "Payroll" },
+  { key: "fema", label: "Foreign investment", hint: "FLA return; FC-GPR / FC-TRS on events", group: "FEMA / RBI" },
 ];
 
 /** Create or edit a client's compliance profile. Saving regenerates the client's calendar. */
@@ -98,7 +101,7 @@ export function ProfileForm({
   return (
     <form onSubmit={submit} className="space-y-6">
       {!clientId && (
-        <div className="grid gap-4 sm:grid-cols-[1.6fr_1fr_1fr]">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-[1.6fr_1fr_1fr_1.2fr_1fr]">
           <label className="block text-sm font-medium">
             Client name
             <input required maxLength={200} value={String(v.name ?? "")} onChange={(e) => set("name", e.target.value)} className={inputClass} />
@@ -106,6 +109,14 @@ export function ProfileForm({
           <label className="block text-sm font-medium">
             GSTIN
             <input maxLength={15} value={String(v.gstin ?? "")} onChange={(e) => set("gstin", e.target.value)} className={`${inputClass} font-mono uppercase`} />
+          </label>
+          <label className="block text-sm font-medium">
+            PAN
+            <input maxLength={10} value={String(v.pan ?? "")} onChange={(e) => set("pan", e.target.value)} className={`${inputClass} font-mono uppercase`} />
+          </label>
+          <label className="block text-sm font-medium">
+            CIN / LLPIN
+            <input maxLength={21} value={String(v.cin ?? "")} onChange={(e) => set("cin", e.target.value)} className={`${inputClass} font-mono uppercase`} />
           </label>
           <label className="block text-sm font-medium">
             Contact
@@ -136,7 +147,7 @@ export function ProfileForm({
         ])}
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {groups.map((g) => (
           <fieldset key={g} className="rounded-xl border border-slate-200 bg-slate-50/60 p-4">
             <legend className="px-1 font-mono text-[11px] uppercase tracking-wider text-slate-600">{g}</legend>
@@ -339,5 +350,121 @@ export function ItemActions({
       )}
       <ErrorLine error={error} />
     </div>
+  );
+}
+
+type StageView = {
+  id: number;
+  seq: number;
+  title: string;
+  role: string;
+  assignee_id: number | null;
+  assignee_name: string | null;
+  due_date: string;
+  done_by_name: string | null;
+  done_at: number | null;
+};
+
+/** Blueprint stages of one filing, ticked off in order by their owners. */
+export function StageList({ stages, userId, canManage, closed }: { stages: StageView[]; userId: number; canManage: boolean; closed: boolean }) {
+  const { busy, error, run } = useAction();
+  const firstOpen = stages.find((s) => !s.done_at)?.seq;
+  const roleLabel: Record<string, string> = { preparer: "Preparer", reviewer: "Reviewer", partner: "Partner" };
+  return (
+    <div className="space-y-2">
+      <ol className="space-y-2">
+        {stages.map((s) => {
+          const done = Boolean(s.done_at);
+          const mine = s.assignee_id === userId || canManage;
+          const current = s.seq === firstOpen;
+          const late = !done && s.due_date < today();
+          return (
+            <li
+              key={s.id}
+              className={`flex flex-wrap items-center gap-x-4 gap-y-1 rounded-xl border px-4 py-3 ${
+                done ? "border-emerald-200 bg-emerald-50/70" : current ? "border-indigo-300 bg-white shadow-sm" : "border-slate-200 bg-white"
+              }`}
+            >
+              <span
+                className={`grid size-8 shrink-0 place-items-center rounded-lg font-mono text-xs font-bold ${
+                  done ? "bg-emerald-600 text-white" : current ? "bg-indigo-600 text-white" : "bg-slate-100 text-slate-600"
+                }`}
+              >
+                {done ? "✓" : String(s.seq).padStart(2, "0")}
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className={`block font-semibold ${done ? "text-emerald-900" : ""}`}>{s.title}</span>
+                <span className="block text-xs text-slate-500">
+                  {roleLabel[s.role] ?? s.role} · {s.assignee_name ?? "unassigned"} ·{" "}
+                  {done ? (
+                    <>done by {s.done_by_name}</>
+                  ) : (
+                    <span className={late ? "font-bold text-rose-700" : ""}>by {s.due_date.split("-").reverse().join("/")}</span>
+                  )}
+                </span>
+              </span>
+              {!closed && mine && (
+                <button
+                  disabled={busy}
+                  onClick={() => run(() => call(`/api/stages/${s.id}`, "PATCH", { done: !done }))}
+                  className={`${done ? buttonClass.ghost : buttonClass.green} !px-3 !py-1.5 text-xs`}
+                >
+                  {done ? "Undo" : "Mark done"}
+                </button>
+              )}
+            </li>
+          );
+        })}
+      </ol>
+      <ErrorLine error={error} />
+    </div>
+  );
+}
+
+/** Records an event (e.g. a director resigned) and creates the filing it triggers, due N days later. */
+export function EventRecorder({ clientId, rules }: { clientId: number; rules: { key: string; title: string; event_label: string; event_days: number }[] }) {
+  const router = useRouter();
+  const { busy, error, run } = useAction();
+  const [ruleKey, setRuleKey] = useState(rules[0]?.key ?? "");
+  const [date, setDate] = useState(today());
+  const [note, setNote] = useState("");
+  const rule = rules.find((r) => r.key === ruleKey);
+  if (!rules.length) return <p className="text-sm text-slate-500">No event-based filings apply to this client&apos;s profile.</p>;
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        let id = 0;
+        run(async () => {
+          id = (await call<{ id: number }>(`/api/clients/${clientId}/events`, "POST", { ruleKey, eventDate: date, note })).id;
+        }).then((ok) => ok && router.push(`/compliance/${id}`));
+      }}
+      className="grid gap-3 md:grid-cols-[1.5fr_0.8fr_1.5fr_auto] md:items-end"
+    >
+      <label className="block text-sm font-medium">
+        What happened
+        <select value={ruleKey} onChange={(e) => setRuleKey(e.target.value)} className={inputClass}>
+          {rules.map((r) => (
+            <option key={r.key} value={r.key}>
+              {r.event_label} → {r.title.split(" (")[0]}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="block text-sm font-medium">
+        On
+        <input type="date" required value={date} onChange={(e) => setDate(e.target.value)} className={inputClass} />
+      </label>
+      <label className="block text-sm font-medium">
+        Details (optional)
+        <input value={note} maxLength={1000} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Ms A. Shah appointed as additional director" className={inputClass} />
+      </label>
+      <button disabled={busy} className={buttonClass.primary}>
+        {busy ? "Adding…" : `Add filing (due in ${rule?.event_days ?? 0}d)`}
+      </button>
+      <div className="md:col-span-4">
+        <ErrorLine error={error} />
+      </div>
+    </form>
   );
 }

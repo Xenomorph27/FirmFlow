@@ -2,11 +2,11 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { HttpError } from "@/lib/http";
-import { getItem, itemHistory } from "@/lib/compliance/service";
+import { getItem, itemHistory, itemStages, loadBlueprints } from "@/lib/compliance/service";
 import { people } from "@/lib/queries";
 import { EVENT_LABEL, ITEM_STATUS, daysUntil, fmtDate, fmtTime } from "@/lib/format";
 import { Badge, Card, CardTitle, Empty, Eyebrow } from "@/components/ui";
-import { ItemActions } from "@/components/compliance";
+import { ItemActions, StageList } from "@/components/compliance";
 
 export default async function ItemPage({ params }: { params: Promise<{ id: string }> }) {
   const user = await requireUser();
@@ -18,6 +18,8 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
     throw e;
   }
   const history = itemHistory(it.id);
+  const stages = itemStages(it.id);
+  const blueprint = loadBlueprints().find((b) => b.enabled && b.codes.split(",").includes(it.code));
   const canManage = user.role === "admin" || it.manager_id === user.id || it.partner_id === user.id;
   const s = ITEM_STATUS[it.status];
   const d = daysUntil(it.due_date);
@@ -92,6 +94,17 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
         />
         {!canManage && it.assignee_id !== user.id && <p className="text-sm text-slate-500">You can view this item but not act on it.</p>}
       </Card>
+
+      {stages.length > 0 && (
+        <Card spotlight className="overflow-hidden">
+          <CardTitle aside={<span className="font-mono text-xs text-slate-500">{stages.filter((s) => s.done_at).length} of {stages.length} done</span>}>
+            Workflow · {blueprint?.title ?? "blueprint"}
+          </CardTitle>
+          <div className="p-5">
+            <StageList stages={stages} userId={user.id} canManage={canManage} closed={done} />
+          </div>
+        </Card>
+      )}
 
       <Card>
         <CardTitle>History</CardTitle>
