@@ -1,10 +1,12 @@
 # FirmFlow (local pilot build)
 
-A workspace for CA, CS and compliance firms: client engagements, a staff → manager → partner approval chain,
-job conversations, draft invoices, and a **document assistant** that answers questions about uploaded files
-with page references. Built by LambTech from the *FirmFlow: product requirements and path to pilot* draft.
+A CA practice automation app. **Standard automation** runs recurring compliance from editable due-date rules,
+with template forms, workflow stages and an AI agent (Google Gemini). **Special automation** is ticket-based work
+handed out by a manager, reported back by the worker, and billed: a client invoice and a worker payout are drafted
+when the ticket is resolved. Engagements and the **document assistant** from the first build are still here. Built by LambTech from the *FirmFlow: product requirements and path to pilot* draft.
 
-Everything runs on this PC: the app, the database, uploaded files, and the AI model (through Ollama).
+The app, the database, uploaded files and the document assistant's model (Ollama) run on this PC. **The Agent is the
+exception:** what you type to it and the data its tools look up are sent to Google's Gemini API (see "AI agent").
 **Use fictional data only.** This is a pilot build, not a production system (see "Limits" below).
 
 ---
@@ -36,6 +38,10 @@ account shortcuts fill it in for you. Add more (fictional) people from the **Tea
 Make sure the **Ollama app is running** before using the assistant; the assistant page shows a green
 status when it can reach the model.
 
+To use the **Agent**, create a key in Google AI Studio, paste it after `GEMINI_API_KEY=` in
+`FirmFlow\.env.local` (the file is already there and is ignored by git), and restart `npm run dev`. Everything else
+works without it.
+
 ### Useful commands
 
 | Command | What it does |
@@ -49,25 +55,62 @@ status when it can reach the model.
 
 ## How it works
 
-### Standard automation: the compliance calendar
+### Standard automation
 
-1. **Clients → Add client** (or open a client and *Edit profile*): entity type, GST filing (monthly, QRMP,
-   composition), income tax return type, and ticks for GSTR-9/9C, LUT, TDS/TCS, advance tax, statutory audit,
-   books/MIS, DPT-3, MSME-1, PF/ESI. Pick the partner, manager and default staff member.
-2. FirmFlow generates every recurring filing for the previous and current financial year with its statutory due
-   date (rules in `lib/compliance/rules.ts`). New years are added automatically.
-3. Each item **opens for work** a set number of days before its due date (default 10) and appears in
-   *Compliance → Open now* and on the assignee's dashboard.
-4. Workflow per item: start → submit → manager approves or returns with a reason → **record filing** with the
-   acknowledgement / ARN / SRN number. Managers can reassign, change a due date (e.g. when an extension is
-   notified) or mark an item not applicable. Every step is recorded in the item's history.
+**Due dates are rules, not fixed dates.** *Compliance → Rules and extensions* lists 45 rules (GST, TDS/TCS, advance
+tax, income tax, ROC/LLP, payroll, FEMA/RBI, and event-based filings), each with its due day, months after the
+period, a different date for the last period of the year if needed, and the client conditions it applies to.
+- Edit a rule and every client's open filings move with it.
+- When CBDT, CBIC or MCA extends a date, record the **notified extension** (filing + period + new date + circular
+  reference): every open filing for that period moves, and withdrawing it moves them back.
+- Dates changed by hand on a filing are left alone; filed items never move.
 
-### Special automation: tickets
+1. **Clients → Add client** (or *Edit profile*): entity type, GST scheme (and IFF), ITR type, and ticks for
+   GSTR-9/9C, LUT, TDS/TCS, advance tax, SFT, statutory audit, books, DPT-3, MSME-1, PF/ESI, FEMA. Pick the partner,
+   manager and default staff member. FirmFlow generates the previous and current year's filings from the rules.
+2. **Record an event** on the client page (director change, allotment, charge, auditor appointment, FC-GPR…) to add
+   the event-based filing with its due date.
+3. Each filing follows a **workflow blueprint** (Monthly GST, Quarterly TDS, Advance tax, ITR/Tax audit, ROC/LLP):
+   stages with a preparer, reviewer or partner and a due-date offset, shown on the filing and on each person's
+   dashboard as *Your next steps*. Blueprints are edited on the **Templates** page.
+4. Workflow per filing: start → submit → manager approves or returns → **record filing** with the ARN / SRN.
 
-A manager, partner or admin raises a ticket for a client (title, brief, assignee, priority, due date). The
-assignee starts it, attaches the client's records (they can be questioned in the document assistant), and
-**reports the result** with time spent. The person who raised it resolves it or reopens it with a reason. Notes
-and history are kept on the ticket.
+**Templates** (one form engine, four forms, each with draft → submit → sign-off or return):
+- *Client onboarding and KYC*: entity profile, PAN / GSTIN / CIN / TAN, DSC holders and portal authorisations
+  (who and whether, **never passwords**), conflict and KYC checks, intake. PAN and GSTIN are checked on submit.
+- *Engagement letter and fee sheet*: fee schedule prefilled from the client's profile, billing terms, scope.
+- *Document collection checklist*: per-period documents with Pending / Received / Not needed, and a reminder
+  drafted from what's missing (copy it; FirmFlow doesn't send it). Can't be closed while anything is pending.
+- *Filing and audit review checklist*, opened from a filing: reconciliation checks (each issue needs a note),
+  working papers, UDIN and filing reference, partner approval.
+
+### AI agent (Gemini)
+
+The **Agent** page answers questions and prepares work using tools that apply the signed-in user's permissions:
+the compliance calendar (the only source of due dates), client lists and forms, and the **firm's database**.
+The firm's real database isn't connected yet, so `lib/firmdb.ts` stands in for it: a separate, read-only SQLite
+file (`FirmFlow-data\firm-source.db`) of 8 fictional entities with registrations, directors, three years of
+financials, monthly GST figures (books vs GSTR-2B) and quarterly TDS. GSTR-3B and TDS workings are computed in
+code; the model only quotes them. To connect the real database later, replace the functions in that one file.
+
+The agent **can't change anything itself.** It can propose a ticket, a form or an event filing; the proposal
+shows a summary written by FirmFlow (not by the model) with Confirm and Cancel, and only the person who asked can
+confirm it, once. Confirmed proposals run through the same checks as the buttons.
+
+Sent to Google: your messages, the agent's earlier answers in the conversation, and the tool results. Not sent:
+uploaded documents, DSC or portal details. Model: `GEMINI_MODEL` (default `gemini-3.5-flash-lite`).
+
+### Special automation: tickets and billing
+
+A manager, partner or admin raises a ticket for a client (brief, assignee, priority, due date) with **billing
+terms**: what to charge the client (per hour of logged time, fixed, or not billed) and what to pay the worker
+(per hour at their rate, fixed, or not paid separately). The assignee starts it, attaches records, and **reports
+the result** with time spent; the raiser resolves it or reopens it with a reason.
+
+On resolve FirmFlow drafts a **client invoice** (`INV-T-…`, plus 18% GST) and a **worker payout statement**
+(`PAY-T-…`). On **Billing**, a partner approves the payout, pays it outside FirmFlow, and records the date and
+reference. Staff see only their own payouts; nobody approves their own. Invoices and payouts are drafts: nothing
+is sent or paid from FirmFlow.
 
 ### Roles and the approval chain
 
@@ -139,6 +182,10 @@ app/
     page.tsx                dashboard
     engagements/            list, new, and [id] detail (tasks, stages, chat, documents, invoice, history)
     assistant/              document assistant
+    agent/                  Gemini agent with confirm / cancel proposals
+    compliance/, rules/     calendar, filing detail with stages, rules and extensions
+    templates/, forms/      templates and blueprints; one form page for every template
+    tickets/, billing/      tickets; invoices and payout statements
     team/                   admin: members and roles
   api/                      JSON endpoints used by the pages (all permission-checked)
 components/                 UI (styled like the LambTech website; reactbits/ = React Bits components)
@@ -152,9 +199,15 @@ lib/
   docs/indexer.ts           background page reading with the model
   docs/answer.ts            question answering (code does the maths)
   ai/provider.ts            Ollama / Anthropic connector
-lib/compliance/rules.ts     statutory filing rules and due dates (edit here when the law changes)
+lib/compliance/rules.ts     rule engine and the default rules (copied into the database; edit them in the app)
 lib/compliance/service.ts   client profiles, calendar generation, compliance workflow
 lib/tickets.ts              tickets (special automation)
+lib/billing.ts              ticket invoices and worker payouts
+lib/templates.ts, forms.ts  template definitions and the form workflow
+lib/blueprints.ts           default workflow blueprints
+lib/agent.ts, ai/gemini.ts  the agent's tools and loop; Gemini REST client
+lib/firmdb.ts               stand-in for the firm's database (fictional, read-only)
+lib/schema-v4.ts            tables for rules, forms, stages, billing and the agent
 lib/schema-v2.ts            newer tables and one-time upgrades of an existing database
 ..\FirmFlow-data\          database and uploads (created at runtime, outside the project; FIRMFLOW_DATA_DIR overrides)
 samples/                    test document with known answers
@@ -168,15 +221,18 @@ Database: Node's built-in SQLite (`node:sqlite`), so there is nothing extra to i
 
 ## Limits (read before showing anyone)
 
-- Due dates follow the statutory calendar as of November 2026; government extensions are not applied
-  automatically (change the item's due date). QRMP GSTR-3B uses the 22nd for all states. Director KYC is a
-  yearly reminder to check each director's three-year cycle, not tracked per director.
+- The default rules reflect the statutory calendar as of November 2026. Extensions are applied when someone
+  records them on *Rules and extensions*; FirmFlow doesn't read CBDT / CBIC / MCA notifications itself. QRMP
+  GSTR-3B uses the 22nd for all states. Director KYC is a yearly reminder, not tracked per director.
+- The Agent has only been tested against a local stand-in for the Gemini API, not the real service; check its
+  first real answers. Its figures come from the fictional firm database, not from the client's books.
 - No email or WhatsApp reminders yet; reminders are the dashboard and the compliance lists.
 
 - **Not for real client data.** There's no encryption at rest, no backups, no audit of file access, and no
   security review. The PRD's data-handling items must be agreed and built before a real pilot.
 - Users are added by an admin with a password; there's no email invite, password reset or 2FA.
 - No department channels or direct messages yet; only per-engagement conversations.
-- No WhatsApp/email, ERPNext or Tally integration; invoices are drafts only and are never sent.
+- No WhatsApp/email, ERPNext or Tally integration; invoices, payouts and client reminders are drafts only and are
+  never sent or paid. Payout TDS isn't worked out.
 - No OCR for scans. Model extraction can still miss or misread figures; always check the cited pages.
 - Single machine, single process. Not designed for many simultaneous users.

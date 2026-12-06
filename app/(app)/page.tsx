@@ -4,7 +4,7 @@ import { overdueTasks, readyToBill, recentActivity, waitingOn } from "@/lib/quer
 import { EVENT_LABEL, daysUntil, fmtDate, fmtTime, inr } from "@/lib/format";
 import { Badge, Card, CardTitle, Empty, PageHeader, buttonClass } from "@/components/ui";
 import { StatsBand } from "@/components/StatsBand";
-import { listItems } from "@/lib/compliance/service";
+import { listItems, myStages } from "@/lib/compliance/service";
 import { listTickets } from "@/lib/tickets";
 
 export const metadata = { title: "Dashboard" };
@@ -18,13 +18,14 @@ export default async function Dashboard() {
   const canCreate = user.role === "partner" || user.role === "admin";
   const complianceOverdue = listItems(user, { view: "overdue" }).length;
   const openTickets = listTickets(user, { view: "open" }).length;
+  const stages = myStages(user, 6);
 
   return (
     <div className="space-y-8">
       <PageHeader
         eyebrow={`Good to see you, ${user.name.split(" ")[0]}`}
         title="What needs attention"
-        sub="Open work, items waiting on you, and approved jobs ready for billing."
+        sub="Filing stages and items waiting on you, overdue work, and jobs ready for billing."
         action={
           canCreate ? (
             <Link href="/engagements/new" className={buttonClass.primary}>
@@ -83,6 +84,32 @@ export default async function Dashboard() {
         </Card>
 
         <div className="space-y-6">
+          <Card spotlight>
+            <CardTitle aside={<span className="font-mono text-xs text-slate-500">from workflow blueprints</span>}>Your next steps</CardTitle>
+            {stages.length === 0 ? (
+              <Empty>No filing stages waiting on you.</Empty>
+            ) : (
+              <ul className="divide-y divide-slate-100">
+                {stages.map((s) => {
+                  const d = daysUntil(s.due_date);
+                  return (
+                    <li key={s.id}>
+                      <Link href={`/compliance/${s.compliance_id}`} className="block px-5 py-3.5 hover:bg-slate-50">
+                        <span className="block font-semibold">{s.title}</span>
+                        <span className="block text-sm text-slate-600">
+                          {s.item_title} · {s.period} · {s.client_name}
+                        </span>
+                        <span className={`block text-xs font-semibold ${d < 0 ? "text-rose-700" : d <= 2 ? "text-amber-700" : "text-slate-500"}`}>
+                          {d < 0 ? `${-d}d late` : d === 0 ? "Today" : `By ${fmtDate(s.due_date)}`}
+                        </span>
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </Card>
+
           <Card spotlight>
             <CardTitle>Overdue</CardTitle>
             {overdue.length === 0 ? (
