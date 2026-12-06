@@ -25,7 +25,8 @@ export function warmLocalModel() {
   fetch(`${ollamaUrl()}/api/generate`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ model: ollamaModel(), keep_alive: "30m" }),
+    // Same context size as real requests, or Ollama would load the model again for the first question.
+    body: JSON.stringify({ model: ollamaModel(), keep_alive: "30m", options: { num_ctx: Number(process.env.OLLAMA_NUM_CTX ?? 8192) } }),
     signal: AbortSignal.timeout(300_000),
   }).catch(() => {});
 }
