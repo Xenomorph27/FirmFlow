@@ -11,6 +11,7 @@ export const POST = api(async (req, user) => {
       assigneeId: id(b.assigneeId, "assignee"),
       priority: str(b.priority, "Priority", { max: 10 }),
       dueDate: str(b.dueDate, "Due date", { max: 10 }),
+      terms: b,
     }),
   };
 });

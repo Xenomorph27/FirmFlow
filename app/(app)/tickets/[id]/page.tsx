@@ -7,6 +7,15 @@ import { listDocuments } from "@/lib/documents";
 import { EVENT_LABEL, PRIORITY, TICKET_STATUS, daysUntil, fmtDate, fmtTime } from "@/lib/format";
 import { Badge, Card, CardTitle, Empty, Eyebrow } from "@/components/ui";
 import { TicketActions, TicketConversation, TicketFiles } from "@/components/tickets";
+import { TermsEditor } from "@/components/billing";
+import { amountFor, gstOf, ticketBilling } from "@/lib/billing";
+import { inr } from "@/lib/format";
+
+const termText = (basis: string, amount: number, minutes: number, none: string) => {
+  if (basis === "none") return none;
+  if (basis === "fixed") return `${inr(amount)} fixed`;
+  return `${inr(amount)} per hour${minutes ? ` · ${inr(amountFor(basis, amount, minutes))} for time logged so far` : ""}`;
+};
 
 const STAGES = [
   { key: "open", label: "Raised" },
@@ -30,6 +39,10 @@ export default async function TicketPage({ params }: { params: Promise<{ id: str
   const canReview = k.raised_by === user.id || user.role === "admin" || user.role === "partner";
   const stage = k.status === "reopened" ? 1 : STAGES.findIndex((s) => s.key === k.status);
   const d = daysUntil(k.due_date);
+  const billing = ticketBilling(user, k.id);
+  const seesClient = user.role !== "staff";
+  const seesWorker = seesClient || k.assignee_id === user.id;
+  const PAYOUT_TONE = { draft: "amber", approved: "indigo", paid: "green" } as const;
 
   return (
     <div className="space-y-8">
@@ -99,6 +112,50 @@ export default async function TicketPage({ params }: { params: Promise<{ id: str
           </div>
         </div>
       </div>
+
+      {seesWorker && (
+        <Card className="overflow-hidden">
+          <CardTitle
+            aside={
+              canReview && k.status !== "resolved" ? (
+                <TermsEditor
+                  id={k.id}
+                  initial={{ client_billing: k.client_billing, client_amount: k.client_amount, worker_basis: k.worker_basis, worker_amount: k.worker_amount }}
+                />
+              ) : undefined
+            }
+          >
+            Billing
+          </CardTitle>
+          <div className="grid gap-4 p-5 md:grid-cols-2">
+            {seesClient && (
+              <div className="rounded-xl border border-slate-200 px-4 py-3">
+                <p className="font-mono text-[11px] uppercase tracking-wider text-slate-500">Client invoice</p>
+                {billing.invoice ? (
+                  <Link href={`/billing/invoices/${billing.invoice.id}`} className="mt-1 block font-bold text-indigo-700 hover:underline">
+                    {billing.invoice.number} · {inr(billing.invoice.amount + gstOf(billing.invoice))} incl. GST
+                  </Link>
+                ) : (
+                  <p className="mt-1 font-bold">{termText(k.client_billing, k.client_amount, k.minutes_spent, "Not billed")}</p>
+                )}
+                {!billing.invoice && k.client_billing !== "none" && <p className="mt-0.5 text-xs text-slate-500">Drafted when the ticket is resolved.</p>}
+              </div>
+            )}
+            <div className="rounded-xl border border-slate-200 px-4 py-3">
+              <p className="font-mono text-[11px] uppercase tracking-wider text-slate-500">Payout to {k.assignee_name}</p>
+              {billing.payout ? (
+                <Link href={`/billing/payouts/${billing.payout.id}`} className="mt-1 flex flex-wrap items-center gap-2 font-bold text-indigo-700 hover:underline">
+                  {billing.payout.number} · {inr(billing.payout.amount)}
+                  <Badge tone={PAYOUT_TONE[billing.payout.status]}>{billing.payout.status === "draft" ? "To approve" : billing.payout.status === "approved" ? "Approved, to pay" : "Paid"}</Badge>
+                </Link>
+              ) : (
+                <p className="mt-1 font-bold">{termText(k.worker_basis, k.worker_amount, k.minutes_spent, "Not paid separately")}</p>
+              )}
+              {!billing.payout && k.worker_basis !== "none" && <p className="mt-0.5 text-xs text-slate-500">Drafted when the ticket is resolved.</p>}
+            </div>
+          </div>
+        </Card>
+      )}
 
       <div className="grid gap-6 lg:grid-cols-[1.4fr_1fr]">
         <div className="space-y-6">

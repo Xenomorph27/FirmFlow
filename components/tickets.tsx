@@ -9,8 +9,9 @@ import type { DocumentRow } from "@/lib/documents";
 import { Avatar, Card, CardTitle, Empty, buttonClass, inputClass } from "./ui";
 import { DocStatus } from "./engagement";
 import { ErrorLine, useAction } from "./useAction";
+import { BillingFields, type Terms } from "./billing";
 
-type Person = { id: number; name: string };
+type Person = { id: number; name: string; pay_rate?: number };
 
 export function NewTicketForm({
   clients,
@@ -24,6 +25,13 @@ export function NewTicketForm({
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const termsFor = (p?: Person): Terms => ({
+    client_billing: "hourly",
+    client_amount: 2500,
+    worker_basis: p?.pay_rate ? "hourly" : "none",
+    worker_amount: p?.pay_rate ?? 0,
+  });
+  const [terms, setTerms] = useState<Terms>(termsFor(people[0]));
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
@@ -56,7 +64,15 @@ export function NewTicketForm({
         </label>
         <label className="block text-sm font-medium">
           Assign to
-          <select name="assigneeId" required className={inputClass}>
+          <select
+            name="assigneeId"
+            required
+            className={inputClass}
+            onChange={(e) => {
+              const p = people.find((x) => x.id === Number(e.target.value));
+              setTerms((t) => ({ ...t, worker_basis: p?.pay_rate ? "hourly" : "none", worker_amount: p?.pay_rate ?? 0 }));
+            }}
+          >
             {people.map((p) => (
               <option key={p.id} value={p.id}>
                 {p.name}
@@ -93,6 +109,10 @@ export function NewTicketForm({
           Due date
           <input name="dueDate" type="date" required min={today()} className={inputClass} />
         </label>
+      </div>
+      <div>
+        <h2 className="mb-2 text-sm font-bold">Billing</h2>
+        <BillingFields value={terms} onChange={setTerms} />
       </div>
       <ErrorLine error={error} />
       <div className="flex justify-end gap-3">

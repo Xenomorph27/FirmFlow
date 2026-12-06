@@ -2,6 +2,7 @@ import "server-only";
 import { db, now, plain, plainOne, tx } from "./db";
 import type { User } from "./auth";
 import { badRequest, forbidden, notFound } from "./http";
+import { BASES, defaultTerms, draftForTicket, type Basis } from "./billing";
 
 /**
  * Special automation: tickets.
@@ -33,6 +34,10 @@ export type Ticket = {
   created_at: number;
   updated_at: number;
   resolved_at: number | null;
+  client_billing: Basis;
+  client_amount: number;
+  worker_basis: Basis;
+  worker_amount: number;
 };
 
 const SELECT = `
@@ -125,7 +130,7 @@ function log(user: User, ticketId: number, action: string, detail = "") {
 
 export function createTicket(
   user: User,
-  input: { clientId: number; title: string; description: string; assigneeId: number; priority: string; dueDate: string },
+  input: { clientId: number; title: string; description: string; assigneeId: number; priority: string; dueDate: string; terms?: Record<string, unknown> },
 ): number {
   if (!canRaise(user)) throw forbidden("Only managers, partners and admins can raise tickets.");
   if (!db().prepare("SELECT 1 FROM clients WHERE id = ?").get(input.clientId)) throw badRequest("Pick a client.");
@@ -135,14 +140,17 @@ export function createTicket(
   if (!a) throw badRequest("Assign the ticket to a staff member or manager.");
   if (!["low", "normal", "high", "urgent"].includes(input.priority)) throw badRequest("Pick a priority.");
   if (!/^\d{4}-\d{2}-\d{2}$/.test(input.dueDate)) throw badRequest("Pick a due date.");
+  const terms = cleanTerms(input.terms ?? {}, defaultTerms(a.id));
   return tx(() => {
     const id = Number(
       db()
         .prepare(
-          `INSERT INTO tickets (client_id, title, description, raised_by, assignee_id, priority, due_date, status, created_at, updated_at)
-           VALUES (?,?,?,?,?,?,?, 'open', ?, ?)`,
+          `INSERT INTO tickets (client_id, title, description, raised_by, assignee_id, priority, due_date, status, created_at, updated_at,
+             client_billing, client_amount, worker_basis, worker_amount)
+           VALUES (?,?,?,?,?,?,?, 'open', ?, ?, ?,?,?,?)`,
         )
-        .run(input.clientId, input.title, input.description, user.id, a.id, input.priority, input.dueDate, now(), now()).lastInsertRowid,
+        .run(input.clientId, input.title, input.description, user.id, a.id, input.priority, input.dueDate, now(), now(),
+          terms.client_billing, terms.client_amount, terms.worker_basis, terms.worker_amount).lastInsertRowid,
     );
     log(user, id, "ticket_raised", `Assigned to ${a.name}`);
     return id;
@@ -154,13 +162,14 @@ export type TicketAction = "start" | "report" | "resolve" | "reopen";
 export function actOnTicket(user: User, id: number, action: TicketAction, input: { result?: string; minutes?: number; reason?: string }) {
   const t = getTicket(user, id);
   const isAssignee = t.assignee_id === user.id;
-  const set = (fields: Record<string, string | number | null>, event: string, detail = "") =>
+  const set = (fields: Record<string, string | number | null>, event: string, detail = "", after?: () => void) =>
     tx(() => {
       const cols = Object.keys(fields);
       db()
         .prepare(`UPDATE tickets SET ${cols.map((c) => `${c} = ?`).join(", ")}, updated_at = ? WHERE id = ?`)
         .run(...cols.map((c) => fields[c]), now(), id);
       log(user, id, event, detail);
+      after?.();
     });
   switch (action) {
     case "start":
@@ -182,7 +191,7 @@ export function actOnTicket(user: User, id: number, action: TicketAction, input:
     case "resolve":
       if (!canReview(user, t)) throw forbidden("Only the person who raised the ticket (or a partner) can resolve it.");
       if (t.status !== "reported") throw badRequest("The assignee hasn't reported a result yet.");
-      return set({ status: "resolved", resolved_at: now(), reopen_reason: "" }, "ticket_resolved");
+      return set({ status: "resolved", resolved_at: now(), reopen_reason: "" }, "ticket_resolved", "", () => draftForTicket(user, id));
     case "reopen":
       if (!canReview(user, t)) throw forbidden("Only the person who raised the ticket (or a partner) can reopen it.");
       if (!["reported", "resolved"].includes(t.status)) throw badRequest("Only reported or resolved tickets can be reopened.");
@@ -196,4 +205,44 @@ export function actOnTicket(user: User, id: number, action: TicketAction, input:
 export function postTicketMessage(user: User, id: number, body: string) {
   const t = getTicket(user, id);
   db().prepare("INSERT INTO ticket_messages (ticket_id, user_id, body, created_at) VALUES (?,?,?,?)").run(t.id, user.id, body, now());
+}
+
+type Terms = { client_billing: Basis; client_amount: number; worker_basis: Basis; worker_amount: number };
+
+/** Billing terms from a form body, falling back to the given defaults. Amounts are whole rupees. */
+function cleanTerms(b: Record<string, unknown>, fallback: Terms): Terms {
+  const basis = (v: unknown, d: Basis, label: string): Basis => {
+    if (v === undefined || v === "") return d;
+    if (!BASES.includes(v as Basis)) throw badRequest(`Pick how the ${label} is worked out.`);
+    return v as Basis;
+  };
+  const amount = (v: unknown, d: number, label: string) => {
+    if (v === undefined || v === "") return d;
+    const n = Math.round(Number(v));
+    if (!Number.isFinite(n) || n < 0 || n > 10_000_000) throw badRequest(`Enter the ${label} in rupees.`);
+    return n;
+  };
+  const t: Terms = {
+    client_billing: basis(b.client_billing, fallback.client_billing, "client charge"),
+    client_amount: amount(b.client_amount, fallback.client_amount, "client charge"),
+    worker_basis: basis(b.worker_basis, fallback.worker_basis, "worker payout"),
+    worker_amount: amount(b.worker_amount, fallback.worker_amount, "worker payout"),
+  };
+  if (t.client_billing !== "none" && !t.client_amount) throw badRequest("Enter the client charge, or choose Not billed.");
+  if (t.worker_basis !== "none" && !t.worker_amount) throw badRequest("Enter the worker payout, or choose Not paid separately.");
+  return t;
+}
+
+/** The raiser (or a partner / admin) may change billing terms until the ticket is resolved. */
+export function updateTerms(user: User, id: number, b: Record<string, unknown>) {
+  const t = getTicket(user, id);
+  if (!canReview(user, t)) throw forbidden("Only the person who raised the ticket (or a partner) can change its billing.");
+  if (t.status === "resolved") throw badRequest("This ticket is resolved; its invoice and payout are already drafted.");
+  const terms = cleanTerms(b, t);
+  tx(() => {
+    db()
+      .prepare("UPDATE tickets SET client_billing = ?, client_amount = ?, worker_basis = ?, worker_amount = ?, updated_at = ? WHERE id = ?")
+      .run(terms.client_billing, terms.client_amount, terms.worker_basis, terms.worker_amount, now(), id);
+    log(user, id, "ticket_terms", `Client ${terms.client_billing} ₹${terms.client_amount} · worker ${terms.worker_basis} ₹${terms.worker_amount}`);
+  });
 }

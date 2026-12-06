@@ -193,9 +193,10 @@ export function people(role?: string) {
     department: string;
     email: string;
     active: number;
+    pay_rate: number;
   }>(
     db()
-      .prepare(`SELECT id, name, role, title, department, email, active FROM users ${role ? "WHERE role = ? AND active = 1" : ""} ORDER BY name`)
+      .prepare(`SELECT id, name, role, title, department, email, active, pay_rate FROM users ${role ? "WHERE role = ? AND active = 1" : ""} ORDER BY name`)
       .all(...(role ? [role] : [])),
   );
 }

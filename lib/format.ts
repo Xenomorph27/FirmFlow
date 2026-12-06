@@ -130,6 +130,7 @@ Object.assign(EVENT_LABEL, {
   payout_drafted: "Worker payout drafted",
   payout_approved: "Payout approved",
   payout_paid: "Payout marked paid",
+  ticket_terms: "Billing terms changed",
 });
 
 export const FREQUENCY_LABEL: Record<string, string> = {

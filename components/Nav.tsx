@@ -27,6 +27,7 @@ export function Nav({ user }: { user: User }) {
     { href: "/compliance", label: "Compliance" },
     { href: "/templates", label: "Templates" },
     { href: "/tickets", label: "Tickets" },
+    { href: "/billing", label: "Billing" },
     { href: "/engagements", label: "Engagements" },
     { href: "/assistant", label: "Assistant" },
     ...(user.role === "admin" ? [{ href: "/team", label: "Team" }] : []),
@@ -45,7 +46,7 @@ export function Nav({ user }: { user: User }) {
         scrolled ? "shadow-md shadow-slate-900/15" : ""
       }`}
     >
-      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-5">
+      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-5">
         <Link href="/" className="flex items-center gap-2.5 text-lg font-extrabold tracking-tight">
           <span className="grid size-9 place-items-center rounded-full bg-white">
             <Image src="/logo.png" alt="" width={34} height={34} priority />
@@ -53,13 +54,13 @@ export function Nav({ user }: { user: User }) {
           FirmFlow
         </Link>
 
-        <nav aria-label="Main" className="hidden items-center gap-0.5 lg:flex">
+        <nav aria-label="Main" className="hidden items-center gap-0.5 xl:flex">
           {links.map((l) => (
             <Link
               key={l.href}
               href={l.href}
               aria-current={isActive(l.href) ? "page" : undefined}
-              className={`rounded-lg px-3 py-2 text-sm font-semibold transition-colors ${
+              className={`whitespace-nowrap rounded-lg px-2.5 py-2 text-sm font-semibold transition-colors ${
                 isActive(l.href)
                   ? "bg-slate-900 text-white"
                   : "text-slate-700 hover:bg-slate-900/10 hover:text-slate-900"
@@ -71,12 +72,12 @@ export function Nav({ user }: { user: User }) {
         </nav>
 
         <div className="flex items-center gap-2">
-          <div className="hidden items-center gap-2.5 rounded-full bg-white/70 py-1 pl-1 pr-3 xl:flex">
+          <div title={`${user.name} · ${ROLE_LABEL[user.role]}`} className="hidden items-center gap-2.5 rounded-full bg-white/70 p-1 sm:flex 2xl:pr-3">
             <span className="grid size-8 place-items-center rounded-full bg-slate-900 text-[11px] font-bold text-white">
               {initials(user.name)}
             </span>
-            <span className="leading-tight">
-              <span className="block text-sm font-bold">{user.name}</span>
+            <span className="sr-only leading-tight 2xl:not-sr-only">
+              <span className="block whitespace-nowrap text-sm font-bold">{user.name}</span>
               <span className="block font-mono text-[10px] uppercase tracking-wider text-slate-600">
                 {ROLE_LABEL[user.role]}
               </span>
@@ -85,13 +86,13 @@ export function Nav({ user }: { user: User }) {
           <button
             type="button"
             onClick={logout}
-            className="rounded-lg bg-slate-900 px-3.5 py-2 text-sm font-semibold text-white transition hover:bg-slate-800"
+            className="whitespace-nowrap rounded-lg bg-slate-900 px-3.5 py-2 text-sm font-semibold text-white transition hover:bg-slate-800"
           >
             Sign out
           </button>
           <button
             type="button"
-            className="grid size-10 place-items-center rounded-lg text-slate-800 hover:bg-slate-900/10 lg:hidden"
+            className="grid size-10 place-items-center rounded-lg text-slate-800 hover:bg-slate-900/10 xl:hidden"
             aria-label="Menu"
             aria-expanded={menuOpen}
             aria-controls="mobile-menu"
@@ -109,7 +110,7 @@ export function Nav({ user }: { user: User }) {
       </div>
 
       {menuOpen && (
-        <nav id="mobile-menu" aria-label="Mobile" className="border-t border-slate-400/60 px-5 py-3 lg:hidden">
+        <nav id="mobile-menu" aria-label="Mobile" className="border-t border-slate-400/60 px-5 py-3 xl:hidden">
           {links.map((l) => (
             <Link
               key={l.href}

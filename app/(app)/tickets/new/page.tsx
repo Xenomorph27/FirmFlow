@@ -12,7 +12,7 @@ export default async function NewTicketPage({ searchParams }: { searchParams: Pr
   const user = await requireUser();
   if (!canRaise(user)) redirect("/tickets");
   const clients = plain<{ id: number; name: string }>(db().prepare("SELECT id, name FROM clients ORDER BY name").all());
-  const assignees = [...people("staff"), ...people("manager")].map((p) => ({ id: p.id, name: p.name }));
+  const assignees = [...people("staff"), ...people("manager")].map((p) => ({ id: p.id, name: p.name, pay_rate: p.pay_rate }));
   const c = Number((await searchParams).client);
   return (
     <div className="mx-auto max-w-3xl space-y-6">
