@@ -29,6 +29,7 @@ export function Nav({ user }: { user: User }) {
     { href: "/tickets", label: "Tickets" },
     { href: "/billing", label: "Billing" },
     { href: "/engagements", label: "Engagements" },
+    { href: "/agent", label: "Agent" },
     { href: "/assistant", label: "Assistant" },
     ...(user.role === "admin" ? [{ href: "/team", label: "Team" }] : []),
   ];
