@@ -51,6 +51,21 @@ works without it.
 | `npm run sample` | Re-create `samples/trading-statement-fy26.pdf` and its expected answers |
 | `npm run build` then `npm start` | Faster production mode, same port |
 
+### Hosted demo (Vercel)
+
+The repo deploys to Vercel as a **demo that resets**. Vercel has no lasting disk, so each server instance seeds
+its own database in the temp folder and loses it when the instance stops: anything added on the hosted copy
+(tickets, forms, uploads, edits) can disappear after a few idle minutes, or not show up if a request lands on
+another instance. Sign-in uses signed cookies there, so it survives those restarts. The document assistant needs
+Ollama on this PC and doesn't work hosted.
+
+Set these in the Vercel project (Settings → Environment Variables), then redeploy:
+
+| Variable | Needed | What it does |
+|---|---|---|
+| `FIRMFLOW_DEMO_PASSWORD` | Yes | Password for the seeded accounts on the hosted copy. The default one is public in this repo, so the hosted copy refuses it; until this is set, nobody can sign in. |
+| `GEMINI_API_KEY` | Optional | Turns on the Agent. Anyone who can sign in can spend it. |
+
 ---
 
 ## How it works

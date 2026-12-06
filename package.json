@@ -30,5 +30,8 @@
     "pdf-lib": "^1.17.1",
     "tailwindcss": "4.3.3",
     "typescript": "^5"
+  },
+  "engines": {
+    "node": "22.x"
   }
 }

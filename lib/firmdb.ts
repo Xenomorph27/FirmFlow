@@ -1,5 +1,5 @@
 import "server-only";
-import { existsSync } from "node:fs";
+import { existsSync, mkdirSync } from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { DATA_DIR } from "./db";
@@ -119,6 +119,7 @@ export function tdsWorking(e: Entity, fy: string, quarter: string) {
 // ------------------------------------------------------------------ seed (runs once, demo data)
 
 function seed() {
+  mkdirSync(DATA_DIR, { recursive: true });
   const w = new DatabaseSync(FILE);
   w.exec(`
     CREATE TABLE entities (id INTEGER PRIMARY KEY, name TEXT, constitution TEXT, pan TEXT, gstin TEXT, cin TEXT, tan TEXT,

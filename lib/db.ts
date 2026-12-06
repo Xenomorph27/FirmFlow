@@ -1,23 +1,29 @@
 import "server-only";
 import { DatabaseSync } from "node:sqlite";
+import { randomBytes } from "node:crypto";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { hashPassword } from "./password";
 import { migrateV2 } from "./schema-v2";
 import { migrateV4, SCHEMA_VERSION } from "./schema-v4";
 
-/** Everything FirmFlow stores lives under ./data (database + uploaded files). */
 /**
  * Data lives beside the project (Desktop\FirmFlow-data), not inside it: the dev
  * server watches the project folder, and SQLite touching its files on every
  * read made pages reload in a loop. Override with FIRMFLOW_DATA_DIR.
+ *
+ * Hosted on Vercel there is no lasting disk: each server instance seeds its own copy in the temp folder,
+ * and it is gone when the instance stops. That makes the hosted copy a demo that resets.
  */
-export const DATA_DIR = process.env.FIRMFLOW_DATA_DIR || path.resolve(process.cwd(), "..", "FirmFlow-data");
+export const HOSTED = Boolean(process.env.VERCEL);
+export const DATA_DIR =
+  process.env.FIRMFLOW_DATA_DIR || (HOSTED ? path.join(os.tmpdir(), "firmflow-data") : path.resolve(process.cwd(), "..", "FirmFlow-data"));
 const LEGACY_DATA_DIR = path.join(process.cwd(), "data");
 
 /** One-time move: copies an older ./data folder to the new location if that is still empty. */
 function adoptLegacyData() {
-  if (process.env.FIRMFLOW_DATA_DIR) return;
+  if (process.env.FIRMFLOW_DATA_DIR || HOSTED) return;
   if (fs.existsSync(path.join(DATA_DIR, "firmflow.db"))) return;
   if (!fs.existsSync(path.join(LEGACY_DATA_DIR, "firmflow.db"))) return;
   fs.cpSync(LEGACY_DATA_DIR, DATA_DIR, { recursive: true });
@@ -228,8 +234,13 @@ export function tx<T>(fn: () => T): T {
   }
 }
 
-/** Shared login for every seeded account. Change it in the Team page later. */
-export const SEED_PASSWORD = "firmflow-demo";
+/**
+ * Shared login for every seeded account. Set FIRMFLOW_DEMO_PASSWORD to replace it; the hosted copy requires
+ * that (the default is public in the repo), and without it gets a random password nobody knows.
+ */
+export const DEMO_PASSWORD_SET = Boolean(process.env.FIRMFLOW_DEMO_PASSWORD);
+export const SEED_PASSWORD =
+  process.env.FIRMFLOW_DEMO_PASSWORD || (HOSTED ? randomBytes(24).toString("base64url") : "firmflow-demo");
 
 function seed(conn: DatabaseSync) {
   const t = Date.now();
