@@ -3,6 +3,7 @@ import { db, now, plain, plainOne, tx } from "./db";
 import type { User } from "./auth";
 import { badRequest, forbidden, notFound } from "./http";
 import { getItem, listClients } from "./compliance/service";
+import { findEntity } from "./firmdb";
 import { CHECK_STATES, SERVICES, TEMPLATE, pendingItems, type Field, type FormData, type TemplateKey } from "./templates";
 
 /**
@@ -97,12 +98,18 @@ function prefill(template: TemplateKey, c: ClientFacts, item?: { assignee_name: 
       want(SERVICES[8], c.accounting);
       want(SERVICES[9], c.payroll);
       want(SERVICES[10], c.fema);
+      // Registrations from the firm's database where FirmFlow doesn't have them yet.
+      const e = findEntity(c.gstin || c.pan || c.name);
+      const match = e && ((c.gstin && e.gstin === c.gstin) || (c.pan && e.pan === c.pan) || e.name === c.name);
       return {
         legal_name: c.name,
         entity_type: c.entity_type === "individual" ? "individual" : (c.entity_type ?? "company"),
-        pan: c.pan,
-        gstin: c.gstin,
-        cin: c.cin,
+        pan: c.pan || (match ? e.pan : ""),
+        gstin: c.gstin || (match ? e.gstin : ""),
+        cin: c.cin || (match ? e.cin : ""),
+        tan: match ? e.tan : "",
+        incorporated_on: match ? e.incorporated_on : "",
+        business: match ? e.business : "",
         contact_person: c.contact,
         risk: "low",
         dsc_custody: "client",

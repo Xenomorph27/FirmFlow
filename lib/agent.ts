@@ -6,6 +6,7 @@ import { fmtDate, today } from "./format";
 import { generate, type Content, type FunctionDeclaration, type Part } from "./ai/gemini";
 import { canEditProfiles, listClients, listItems, loadRules, recordEvent, type ItemView } from "./compliance/service";
 import { canRaise, createTicket } from "./tickets";
+import { defaultTerms } from "./billing";
 import { createForm, listForms } from "./forms";
 import { TEMPLATE, TEMPLATES, type TemplateKey } from "./templates";
 import { people } from "./queries";
@@ -115,7 +116,7 @@ const TOOLS: Tool[] = [
       const q = s(a.query);
       if (!q) {
         const all = sourceEntities();
-        const list = user.role === "staff" ? all.filter((e) => listClients(user).some((c) => c.gstin === e.gstin || c.name === e.name)) : all;
+        const list = user.role === "staff" ? all.filter((e) => listClients(user).some((c) => (e.gstin && c.gstin === e.gstin) || c.name === e.name)) : all;
         return list.map((e) => ({ name: e.name, constitution: e.constitution, pan: e.pan, gstin: e.gstin, state: e.state }));
       }
       return entityDetail(visibleEntity(user, q));
@@ -200,7 +201,14 @@ const TOOLS: Tool[] = [
       if (!/^\d{4}-\d{2}-\d{2}$/.test(due) || due < today()) throw badRequest("due_date must be YYYY-MM-DD, today or later.");
       const priority = ["low", "normal", "high", "urgent"].includes(s(a.priority)) ? s(a.priority) : "normal";
       const args = { clientId: c.id, title, description: s(a.description).slice(0, 4000), assigneeId: who.id, priority, dueDate: due };
-      return propose(ctx, "propose_ticket", args, `Raise ticket for ${c.name}: "${title}" → ${who.name}, ${priority} priority, due ${fmtDate(due)}`);
+      const terms = defaultTerms(who.id);
+      const pay = terms.worker_basis === "hourly" ? `pays ${who.name} ₹${terms.worker_amount.toLocaleString("en-IN")}/h` : `no separate payout to ${who.name}`;
+      return propose(
+        ctx,
+        "propose_ticket",
+        { ...args, terms },
+        `Raise ticket for ${c.name}: "${title}" → ${who.name}, ${priority} priority, due ${fmtDate(due)}. Billing: client ₹${terms.client_amount.toLocaleString("en-IN")}/h of logged time; ${pay}`,
+      );
     },
   },
   {
