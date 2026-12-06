@@ -8,7 +8,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-h-screen flex-col">
       <Nav user={user} />
-      <main className="mx-auto w-full max-w-6xl flex-1 px-5 py-10">{children}</main>
+      <main className="mx-auto w-full max-w-6xl flex-1 px-5 py-12 sm:py-14">{children}</main>
       <footer className="bg-slate-900 text-slate-400">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-5 py-5 text-xs">
           <span>

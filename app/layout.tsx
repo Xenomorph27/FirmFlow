@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { Manrope, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 import { Sparks } from "@/components/effects";
+import { Ribbon } from "@/components/Ribbon";
 
 const manrope = Manrope({ variable: "--font-manrope", subsets: ["latin"] });
 const jetbrains = JetBrains_Mono({ variable: "--font-jetbrains", subsets: ["latin"] });
@@ -17,6 +18,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en" className={`${manrope.variable} ${jetbrains.variable} antialiased`}>
       <body className="min-h-screen font-sans">
+        <Ribbon />
         <Sparks>{children}</Sparks>
       </body>
     </html>

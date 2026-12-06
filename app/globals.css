@@ -14,28 +14,24 @@ html {
   scroll-padding-top: 5rem;
 }
 
-/* Dual-tone page: about 62% white, 38% lavender, split on a slight diagonal
-   and fixed to the viewport so every section sits on the same two colours. */
+/* Plain white page; the animated ribbon (components/Ribbon.tsx) is fixed behind everything,
+   as on lambtech.in. Content scrolls over it. */
 body {
-  /* Two rules: a deep-black one on the colour boundary, and a thick light-grey band just inside the white. */
-  --edge: 62%;
-  --rule: #050505;
-  --rule-soft: #d1d5db;
-  background: linear-gradient(
-      104deg,
-      #ffffff 0,
-      #ffffff calc(var(--edge) - 50.5px),
-      var(--rule-soft) calc(var(--edge) - 50px),
-      var(--rule-soft) calc(var(--edge) - 14px),
-      #ffffff calc(var(--edge) - 13.5px),
-      #ffffff calc(var(--edge) - 2px),
-      var(--rule) calc(var(--edge) - 1.5px),
-      var(--rule) calc(var(--edge) + 1.5px),
-      var(--color-tone) calc(var(--edge) + 2px),
-      var(--color-tone) 100%
-    )
-    fixed;
+  background: #ffffff;
   color: #0f172a;
+}
+/* Before WebGL starts, or without it: a soft static ribbon. */
+.ribbon:not([data-live]) {
+  background:
+    radial-gradient(40% 30% at 38% 62%, #ff7a5988, transparent 70%),
+    radial-gradient(40% 32% at 52% 48%, #ec489988, transparent 70%),
+    radial-gradient(40% 30% at 66% 36%, #6366f188, transparent 70%);
+  filter: blur(10px);
+}
+@media (max-width: 760px) {
+  .ribbon {
+    opacity: 0.6;
+  }
 }
 
 ::selection {

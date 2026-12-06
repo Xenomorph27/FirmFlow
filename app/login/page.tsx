@@ -3,7 +3,6 @@ import { redirect } from "next/navigation";
 import { currentUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { LoginForm } from "@/components/LoginForm";
-import { LoginBackdrop } from "@/components/LoginBackdrop";
 import { ROLE_LABEL } from "@/lib/format";
 
 export const metadata = { title: "Sign in" };
@@ -16,8 +15,7 @@ export default async function LoginPage() {
     .all() as { name: string; email: string; role: string }[];
 
   return (
-    <div className="relative isolate flex min-h-screen items-center justify-center overflow-hidden px-5 py-12">
-      <LoginBackdrop />
+    <div className="relative flex min-h-screen items-center justify-center overflow-hidden px-5 py-12">
       <div className="grid w-full max-w-5xl items-center gap-12 lg:grid-cols-[1.1fr_1fr]">
         <div>
           <div className="flex items-center gap-3 text-2xl font-extrabold tracking-tight">
@@ -27,14 +25,14 @@ export default async function LoginPage() {
             FirmFlow
           </div>
           <h1 className="mt-8 text-balance text-4xl font-extrabold leading-[1.08] tracking-tight sm:text-5xl">
-            Assign the work. Review it. <span className="text-indigo-600">Find any client detail.</span>
+            Your CA practice, <span className="bg-gradient-to-r from-indigo-600 via-purple-600 to-pink-600 bg-clip-text text-transparent">on autopilot.</span>
           </h1>
           <p className="mt-5 max-w-lg text-lg leading-relaxed text-slate-600">
-            One workspace for partners, managers and staff: engagements, approvals, job conversations and a
-            document assistant that answers from your files, with page references.
+            Standard automation for every recurring GST, income tax, TDS, ROC and payroll filing, and special
+            automation for one-off work: tickets that end in a client invoice and a worker payout.
           </p>
           <ul className="mt-7 space-y-2 text-sm font-bold text-emerald-700">
-            {["Approvals recorded with who and when", "Answers cite the page they came from", "Runs on this PC; files stay local"].map((t) => (
+            {["Due dates from rules you can edit when extensions come", "Every approval recorded with who and when", "An AI agent that asks before it changes anything"].map((t) => (
               <li key={t} className="flex items-center gap-2">
                 <span className="grid size-5 place-items-center rounded-full bg-emerald-600 text-[11px] text-white" aria-hidden>
                   ✓
