@@ -17,7 +17,7 @@ export default async function AgentPage() {
         title="Ask the agent"
         sub={
           <>
-            It reads the compliance calendar, filing rules and the firm&apos;s database ({facts.entities} fictional entities: books,
+            It reads the compliance calendar, filing rules and the firm&apos;s database ({facts.entities} entities: books,
             registrations, GST and TDS figures) with your permissions. It can propose a ticket, a form or an event filing, and
             nothing changes until you confirm. Everything it does can also be done by hand.
           </>
@@ -40,7 +40,7 @@ export default async function AgentPage() {
       <p className="text-xs text-slate-500">
         What you type here, the agent&apos;s earlier answers in this conversation, and the data its tools look up (client names,
         filings, figures from the firm&apos;s database) are sent to Google&apos;s Gemini API. Uploaded documents, DSC and portal details
-        are never sent. The demo data is fictional.
+        are never sent.
       </p>
     </div>
   );

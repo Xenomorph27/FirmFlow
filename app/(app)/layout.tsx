@@ -14,7 +14,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
           <span>
             <span className="font-bold text-white">FirmFlow</span> by LambTech · running locally on this PC
           </span>
-          <span>Fictional sample data only. Don&apos;t upload real client documents yet.</span>
+          <span>Demo data. Don&apos;t upload real client documents yet.</span>
         </div>
       </footer>
     </div>

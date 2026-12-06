@@ -7,7 +7,7 @@ when the ticket is resolved. Engagements and the **document assistant** from the
 
 The app, the database, uploaded files and the document assistant's model (Ollama) run on this PC. **The Agent is the
 exception:** what you type to it and the data its tools look up are sent to Google's Gemini API (see "AI agent").
-**Use fictional data only.** This is a pilot build, not a production system (see "Limits" below).
+**Use demo data only.** This is a pilot build, not a production system (see "Limits" below).
 
 ---
 
@@ -22,7 +22,7 @@ npm run dev
 ```
 
 Open **http://localhost:3100** and sign in. On first start the app creates its database in **`Desktop\FirmFlow-data`** (beside this folder) with
-fictional users, clients and engagements.
+demo users, clients and engagements.
 
 | Account | Email | Role |
 |---|---|---|
@@ -33,7 +33,7 @@ fictional users, clients and engagements.
 | Priya Iyer | `priya@firmflow.local` | Staff |
 
 All seeded accounts share the demo password set as `SEED_PASSWORD` in `lib/db.ts`; the sign-in page's
-account shortcuts fill it in for you. Add more (fictional) people from the **Team** page.
+account shortcuts fill it in for you. Add more people from the **Team** page.
 
 Make sure the **Ollama app is running** before using the assistant; the assistant page shows a green
 status when it can reach the model.
@@ -89,7 +89,7 @@ period, a different date for the last period of the year if needed, and the clie
 The **Agent** page answers questions and prepares work using tools that apply the signed-in user's permissions:
 the compliance calendar (the only source of due dates), client lists and forms, and the **firm's database**.
 The firm's real database isn't connected yet, so `lib/firmdb.ts` stands in for it: a separate, read-only SQLite
-file (`FirmFlow-data\firm-source.db`) of 8 fictional entities with registrations, directors, three years of
+file (`FirmFlow-data\firm-source.db`) of 8 demo entities with registrations, directors, three years of
 financials, monthly GST figures (books vs GSTR-2B) and quarterly TDS. GSTR-3B and TDS workings are computed in
 code; the model only quotes them. To connect the real database later, replace the functions in that one file.
 
@@ -190,7 +190,7 @@ app/
   api/                      JSON endpoints used by the pages (all permission-checked)
 components/                 UI (styled like the LambTech website; reactbits/ = React Bits components)
 lib/
-  db.ts                     SQLite schema + fictional seed data
+  db.ts                     SQLite schema + demo seed data
   auth.ts, password.ts      sessions (httpOnly cookie) and scrypt password hashes
   access.ts                 who can see which engagement
   workflow.ts               every state change + history
@@ -206,7 +206,7 @@ lib/billing.ts              ticket invoices and worker payouts
 lib/templates.ts, forms.ts  template definitions and the form workflow
 lib/blueprints.ts           default workflow blueprints
 lib/agent.ts, ai/gemini.ts  the agent's tools and loop; Gemini REST client
-lib/firmdb.ts               stand-in for the firm's database (fictional, read-only)
+lib/firmdb.ts               stand-in for the firm's database (demo, read-only)
 lib/schema-v4.ts            tables for rules, forms, stages, billing and the agent
 lib/schema-v2.ts            newer tables and one-time upgrades of an existing database
 ..\FirmFlow-data\          database and uploads (created at runtime, outside the project; FIRMFLOW_DATA_DIR overrides)
@@ -225,7 +225,7 @@ Database: Node's built-in SQLite (`node:sqlite`), so there is nothing extra to i
   records them on *Rules and extensions*; FirmFlow doesn't read CBDT / CBIC / MCA notifications itself. QRMP
   GSTR-3B uses the 22nd for all states. Director KYC is a yearly reminder, not tracked per director.
 - The Agent has only been tested against a local stand-in for the Gemini API, not the real service; check its
-  first real answers. Its figures come from the fictional firm database, not from the client's books.
+  first real answers. Its figures come from the demo firm database, not from the client's books.
 - No email or WhatsApp reminders yet; reminders are the dashboard and the compliance lists.
 
 - **Not for real client data.** There's no encryption at rest, no backups, no audit of file access, and no

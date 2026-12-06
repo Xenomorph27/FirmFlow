@@ -9,7 +9,7 @@ export const metadata = { title: "Sign in" };
 
 export default async function LoginPage() {
   if (await currentUser()) redirect("/");
-  // Seeded fictional accounts, shown as one-click shortcuts (this app only runs locally).
+  // Seeded demo accounts, shown as one-click shortcuts (this app only runs locally).
   const demo = db()
     .prepare("SELECT name, email, role FROM users WHERE email LIKE '%@firmflow.local' AND active = 1 ORDER BY id")
     .all() as { name: string; email: string; role: string }[];

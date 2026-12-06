@@ -1,4 +1,4 @@
-// Builds samples/invoice-apex-small.pdf: a fictional one-page GST tax invoice with known totals.
+// Builds samples/invoice-apex-small.pdf: a sample one-page GST tax invoice with known totals.
 import fs from "node:fs";
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 
@@ -16,11 +16,11 @@ const page = doc.addPage([595, 842]);
 const t = (s, x, y, font = f, size = 10) => page.drawText(s, { x, y, size, font, color: rgb(0.1, 0.12, 0.18) });
 
 t("TAX INVOICE", 40, 790, b, 16);
-t("Apex Logistics Ltd (fictional)", 40, 765, b);
+t("Apex Logistics Ltd", 40, 765, b);
 t("GSTIN: 29AABCA1234F1Z5   PAN: AABCA1234F", 40, 750);
 t("Address: 14 Industrial Estate, Peenya, Bengaluru 560058", 40, 735);
 t("Invoice No: APX/2026/0417   Invoice Date: 12-Nov-2026   Due Date: 12-Dec-2026", 40, 712);
-t("Bill to: Zenith Supplies (fictional), GSTIN 27AAACZ9876B1Z2, Andheri East, Mumbai 400069", 40, 697);
+t("Bill to: Zenith Supplies, GSTIN 27AAACZ9876B1Z2, Andheri East, Mumbai 400069", 40, 697);
 
 t("Description", 40, 665, b); t("Qty", 330, 665, b); t("Rate", 380, 665, b); t("Amount", 480, 665, b);
 let y = 645, sub = 0;

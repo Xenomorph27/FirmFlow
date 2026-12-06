@@ -216,7 +216,7 @@ function backfillRuleKeys(conn: DatabaseSync) {
       for (const it of generate(rules, p, year)) set.run(it.rule_key, p.client_id, it.code, it.period);
 }
 
-/** Demo hourly rates and ticket billing terms for the fictional accounts. */
+/** Demo hourly rates and ticket billing terms for the demo accounts. */
 function seedDemoBilling(conn: DatabaseSync) {
   const rate = conn.prepare("UPDATE users SET pay_rate = ? WHERE email = ? AND pay_rate = 0");
   rate.run(450, "arjun@firmflow.local");

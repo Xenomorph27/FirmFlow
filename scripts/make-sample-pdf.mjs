@@ -1,4 +1,4 @@
-// Builds samples/trading-statement-fy26.pdf: a fictional 20-page equity P&L
+// Builds samples/trading-statement-fy26.pdf: a sample 20-page equity P&L
 // statement with a known overall result, for testing the document assistant.
 // Run: npm run sample
 import fs from "node:fs";
@@ -27,8 +27,8 @@ let rows = 0;
 for (let p = 1; p <= PAGES; p++) {
   const page = doc.addPage([595, 842]);
   const text = (s, x, y, f = font, size = 9) => page.drawText(s, { x, y, size, font: f, color: rgb(0.1, 0.12, 0.18) });
-  text("NORTHWIND SECURITIES LTD (FICTIONAL)  -  CAPITAL GAINS / P&L STATEMENT  FY 2025-26", 40, 800, bold, 10);
-  text(`Client: Sharma Family Trust (fictional)   PAN: AAATS1234Q   Page ${p} of ${PAGES}`, 40, 784);
+  text("NORTHWIND SECURITIES LTD  -  CAPITAL GAINS / P&L STATEMENT  FY 2025-26", 40, 800, bold, 10);
+  text(`Client: Sharma Family Trust   PAN: AAATS1234Q   Page ${p} of ${PAGES}`, 40, 784);
   const headers = ["Date", "Script", "Qty", "Buy Value", "Sell Value", "Net P/L"];
   const xs = [40, 110, 200, 250, 340, 440];
   headers.forEach((h, i) => text(h, xs[i], 756, bold));

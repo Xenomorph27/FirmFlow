@@ -228,7 +228,7 @@ export function tx<T>(fn: () => T): T {
   }
 }
 
-/** Shared login for every seeded (fictional) account. Change it in the Team page later. */
+/** Shared login for every seeded account. Change it in the Team page later. */
 export const SEED_PASSWORD = "firmflow-demo";
 
 function seed(conn: DatabaseSync) {
@@ -252,9 +252,9 @@ function seed(conn: DatabaseSync) {
   const [, partner, manager, arjun, priya] = ids;
 
   const addClient = conn.prepare("INSERT INTO clients (name, gstin, contact) VALUES (?,?,?)");
-  const c1 = Number(addClient.run("Apex Logistics Ltd (fictional)", "29AABCA1234F1Z5", "accounts@apex.example").lastInsertRowid);
-  const c2 = Number(addClient.run("Zenith Supplies (fictional)", "27AAACZ9876B1Z2", "finance@zenith.example").lastInsertRowid);
-  const c3 = Number(addClient.run("Metro Corp (fictional)", "07AAACM4567C1Z9", "cfo@metro.example").lastInsertRowid);
+  const c1 = Number(addClient.run("Apex Logistics Ltd", "29AABCA1234F1Z5", "accounts@apex.example").lastInsertRowid);
+  const c2 = Number(addClient.run("Zenith Supplies", "27AAACZ9876B1Z2", "finance@zenith.example").lastInsertRowid);
+  const c3 = Number(addClient.run("Metro Corp", "07AAACM4567C1Z9", "cfo@metro.example").lastInsertRowid);
 
   const addEng = conn.prepare(
     "INSERT INTO engagements (title, client_id, partner_id, manager_id, deadline, instructions, fee, status, created_at) VALUES (?,?,?,?,?,?,?,?,?)",

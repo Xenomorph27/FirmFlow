@@ -1,4 +1,4 @@
-// Builds samples/sales-register-5pages.pdf: a fictional 5-page sales register with known answers.
+// Builds samples/sales-register-5pages.pdf: a sample 5-page sales register with known answers.
 import fs from "node:fs";
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 
@@ -17,7 +17,7 @@ let grand = 0, bills = 0, biggest = { amount: 0 }, byCustomer = {};
 for (let p = 1; p <= PAGES; p++) {
   const page = doc.addPage([595, 842]);
   const t = (s, x, y, font = f, size = 9) => page.drawText(s, { x, y, size, font, color: rgb(0.1, 0.12, 0.18) });
-  t("ANNAPURNA WHOLESALE PVT LTD (FICTIONAL) - SALES REGISTER, OCTOBER 2026", 40, 800, b, 10);
+  t("ANNAPURNA WHOLESALE PVT LTD - SALES REGISTER, OCTOBER 2026", 40, 800, b, 10);
   t(`GSTIN: 27AAKCA5566R1Z3   Branch: Pune   Page ${p} of ${PAGES}`, 40, 784);
   const xs = [40, 95, 160, 375, 415, 485];
   ["Date", "Bill No", "Customer / Item", "Qty", "Rate", "Amount"].forEach((h, i) => t(h, xs[i], 756, b));

@@ -6,7 +6,7 @@ import { DATA_DIR } from "./db";
 
 /**
  * Stand-in for the firm's own database (books, registrations, GST and TDS figures), which FirmFlow
- * will connect to later. Until then this is a separate SQLite file of FICTIONAL entities, created once
+ * will connect to later. Until then this is a separate SQLite file of demo entities, created once
  * and then opened read-only: FirmFlow and the agent read it and can never write to it.
  *
  * To connect the real database later, replace the functions in this module; nothing else reads the file.
@@ -59,7 +59,7 @@ export function findEntity(query: string): Entity | undefined {
   const up = q.toUpperCase();
   return (
     row<Entity>("SELECT * FROM entities WHERE pan = ? OR gstin = ? OR cin = ?", up, up, up) ??
-    row<Entity>("SELECT * FROM entities WHERE lower(name) LIKE ? ORDER BY length(name) LIMIT 1", `%${q.toLowerCase().replace(/\s*\(fictional\)\s*/, "")}%`)
+    row<Entity>("SELECT * FROM entities WHERE lower(name) LIKE ? ORDER BY length(name) LIMIT 1", `%${q.toLowerCase()}%`)
   );
 }
 
@@ -116,7 +116,7 @@ export function tdsWorking(e: Entity, fy: string, quarter: string) {
   return { entity: e.name, tan: e.tan, fy, quarter, ...t, shortfall: Math.max(0, t.deducted - t.deposited) };
 }
 
-// ------------------------------------------------------------------ seed (runs once, fictional data)
+// ------------------------------------------------------------------ seed (runs once, demo data)
 
 function seed() {
   const w = new DatabaseSync(FILE);
@@ -132,21 +132,21 @@ function seed() {
   `);
   // [name, constitution, pan, gstin, cin, tan, state, incorporated, business, monthly sales ₹, gst rate, directors]
   const E: [string, string, string, string, string, string, string, string, string, number, number, [string, string, string][]][] = [
-    ["Apex Logistics Ltd (fictional)", "Public company", "AABCA1234F", "29AABCA1234F1Z5", "U63000KA2011PLC000001", "BLRA00001A", "Karnataka", "2011-04-18", "Freight and warehousing", 9_200_000, 18,
-      [["Ravi Shah (fictional)", "09000001", "Managing Director"], ["Anita Shah (fictional)", "09000002", "Director"], ["K. Menon (fictional)", "09000003", "Independent Director"]]],
-    ["Zenith Supplies (fictional)", "Private company", "AAACZ9876B", "27AAACZ9876B1Z2", "U51000MH2016PTC000002", "MUMZ00002B", "Maharashtra", "2016-09-02", "Industrial supplies trading", 4_100_000, 18,
-      [["Sunil Kapoor (fictional)", "09000004", "Director"], ["Rekha Kapoor (fictional)", "09000005", "Director"]]],
-    ["Metro Corp (fictional)", "Private company", "AAACM4567C", "07AAACM4567C1Z9", "U74999DL2014PTC000003", "DELM00003C", "Delhi", "2014-01-20", "Facility management services", 6_300_000, 18,
-      [["Vikram Bedi (fictional)", "09000006", "Managing Director"], ["Nisha Bedi (fictional)", "09000007", "Director"]]],
-    ["Kaveri Textiles LLP (fictional)", "LLP", "AAKFK2468D", "33AAKFK2468D1Z7", "AAB-0004", "CHEK00004D", "Tamil Nadu", "2018-06-11", "Cotton fabric manufacturing", 3_400_000, 5,
-      [["S. Raman (fictional)", "09000008", "Designated Partner"], ["L. Raman (fictional)", "09000009", "Designated Partner"]]],
-    ["Nilgiri Foods Pvt Ltd (fictional)", "Private company", "AADCN1357E", "32AADCN1357E1Z3", "U15400KL2019PTC000005", "TVDN00005E", "Kerala", "2019-03-14", "Packaged spices and tea", 2_700_000, 5,
-      [["Thomas George (fictional)", "09000010", "Director"], ["Mary George (fictional)", "09000011", "Director"]]],
-    ["Saffron Exports Pvt Ltd (fictional)", "Private company (foreign shareholding)", "AAFCS8642G", "24AAFCS8642G1Z1", "U52000GJ2020PTC000006", "AHMS00006G", "Gujarat", "2020-11-05", "Handicraft exports (LUT)", 5_200_000, 0,
-      [["Harsh Patel (fictional)", "09000012", "Director"], ["Elena Rossi (fictional)", "09000013", "Nominee Director"]]],
-    ["Rao & Sons (fictional)", "Partnership firm", "AAJFR9753H", "36AAJFR9753H1Z4", "", "HYDR00007H", "Telangana", "2009-07-01", "Hardware retail", 1_600_000, 18,
-      [["Mohan Rao (fictional)", "", "Partner"], ["Kiran Rao (fictional)", "", "Partner"]]],
-    ["Dr. Meera Iyer (fictional)", "Individual (professional)", "ABCPI1122K", "", "", "", "Karnataka", "", "Medical consultancy", 900_000, 0, []],
+    ["Apex Logistics Ltd", "Public company", "AABCA1234F", "29AABCA1234F1Z5", "U63000KA2011PLC000001", "BLRA00001A", "Karnataka", "2011-04-18", "Freight and warehousing", 9_200_000, 18,
+      [["Ravi Shah", "09000001", "Managing Director"], ["Anita Shah", "09000002", "Director"], ["K. Menon", "09000003", "Independent Director"]]],
+    ["Zenith Supplies", "Private company", "AAACZ9876B", "27AAACZ9876B1Z2", "U51000MH2016PTC000002", "MUMZ00002B", "Maharashtra", "2016-09-02", "Industrial supplies trading", 4_100_000, 18,
+      [["Sunil Kapoor", "09000004", "Director"], ["Rekha Kapoor", "09000005", "Director"]]],
+    ["Metro Corp", "Private company", "AAACM4567C", "07AAACM4567C1Z9", "U74999DL2014PTC000003", "DELM00003C", "Delhi", "2014-01-20", "Facility management services", 6_300_000, 18,
+      [["Vikram Bedi", "09000006", "Managing Director"], ["Nisha Bedi", "09000007", "Director"]]],
+    ["Kaveri Textiles LLP", "LLP", "AAKFK2468D", "33AAKFK2468D1Z7", "AAB-0004", "CHEK00004D", "Tamil Nadu", "2018-06-11", "Cotton fabric manufacturing", 3_400_000, 5,
+      [["S. Raman", "09000008", "Designated Partner"], ["L. Raman", "09000009", "Designated Partner"]]],
+    ["Nilgiri Foods Pvt Ltd", "Private company", "AADCN1357E", "32AADCN1357E1Z3", "U15400KL2019PTC000005", "TVDN00005E", "Kerala", "2019-03-14", "Packaged spices and tea", 2_700_000, 5,
+      [["Thomas George", "09000010", "Director"], ["Mary George", "09000011", "Director"]]],
+    ["Saffron Exports Pvt Ltd", "Private company (foreign shareholding)", "AAFCS8642G", "24AAFCS8642G1Z1", "U52000GJ2020PTC000006", "AHMS00006G", "Gujarat", "2020-11-05", "Handicraft exports (LUT)", 5_200_000, 0,
+      [["Harsh Patel", "09000012", "Director"], ["Elena Rossi", "09000013", "Nominee Director"]]],
+    ["Rao & Sons", "Partnership firm", "AAJFR9753H", "36AAJFR9753H1Z4", "", "HYDR00007H", "Telangana", "2009-07-01", "Hardware retail", 1_600_000, 18,
+      [["Mohan Rao", "", "Partner"], ["Kiran Rao", "", "Partner"]]],
+    ["Dr. Meera Iyer", "Individual (professional)", "ABCPI1122K", "", "", "", "Karnataka", "", "Medical consultancy", 900_000, 0, []],
   ];
   // Deterministic pseudo-random numbers so every install has the same figures.
   let s = 20261206;
