@@ -9,7 +9,7 @@ export const metadata = { title: "New engagement" };
 
 export default async function NewEngagementPage() {
   const user = await requireUser();
-  if (user.role !== "partner" && user.role !== "admin") redirect("/engagements");
+  if (user.role !== "partner" && user.role !== "admin") redirect("/work?type=engagements");
   const clients = plain<{ name: string; gstin: string }>(db().prepare("SELECT name, gstin FROM clients ORDER BY name").all());
 
   return (

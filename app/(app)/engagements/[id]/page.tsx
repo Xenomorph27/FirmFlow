@@ -49,7 +49,7 @@ export default async function EngagementPage({ params }: { params: Promise<{ id:
   return (
     <div className="space-y-8">
       <div>
-        <Link href="/engagements" className="text-sm font-semibold text-slate-600 hover:text-slate-900">
+        <Link href="/work?type=engagements" className="text-sm font-semibold text-slate-600 hover:text-slate-900">
           ← All engagements
         </Link>
         <div className="mt-4 flex flex-wrap items-start justify-between gap-4">

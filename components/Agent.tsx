@@ -21,7 +21,7 @@ const ACTION_STYLE: Record<AgentAction["status"], string> = {
   failed: "border-rose-300 bg-rose-50/80",
 };
 
-export function Agent({ initial, configured, model }: { initial: AgentMessage[]; configured: boolean; model: string }) {
+export function Agent({ initial, configured, model, compact = false }: { initial: AgentMessage[]; configured: boolean; model: string; compact?: boolean }) {
   const [messages, setMessages] = useState(initial);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
@@ -71,7 +71,7 @@ export function Agent({ initial, configured, model }: { initial: AgentMessage[];
   }
 
   return (
-    <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white/90 shadow-sm backdrop-blur">
+    <div className={compact ? "flex min-h-0 flex-1 flex-col" : "overflow-hidden rounded-2xl border border-slate-200 bg-white/90 shadow-sm backdrop-blur"}>
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-5 py-3">
         <p className="text-sm">
           <span className={`mr-2 inline-block size-2 rounded-full align-middle ${configured ? "bg-emerald-500" : "bg-amber-500"}`} />
@@ -90,7 +90,7 @@ export function Agent({ initial, configured, model }: { initial: AgentMessage[];
         )}
       </div>
 
-      <div ref={box} className="max-h-[62vh] min-h-72 space-y-4 overflow-y-auto px-5 py-5" aria-live="polite">
+      <div ref={box} className={`${compact ? "min-h-0 flex-1" : "max-h-[62vh] min-h-72"} space-y-4 overflow-y-auto px-5 py-5`} aria-live="polite">
         {messages.length === 0 && !pending && (
           <div className="space-y-3">
             <p className="text-sm text-slate-600">Ask about deadlines, figures in the firm&apos;s books, or what to do next. For example:</p>

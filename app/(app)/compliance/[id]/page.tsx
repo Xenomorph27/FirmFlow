@@ -33,8 +33,8 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
   return (
     <div className="space-y-8">
       <div>
-        <Link href="/compliance" className="text-sm font-semibold text-slate-600 hover:text-slate-900">
-          ← Compliance calendar
+        <Link href="/work?type=filings" className="text-sm font-semibold text-slate-600 hover:text-slate-900">
+          ← Recurring filings
         </Link>
         <div className="mt-4 flex flex-wrap items-start justify-between gap-4">
           <div>

@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { User } from "@/lib/auth";
 import { ROLE_LABEL, initials } from "@/lib/format";
 
@@ -13,6 +13,24 @@ export function Nav({ user }: { user: User }) {
   const router = useRouter();
   const [menuOpen, setMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
+  const profileRef = useRef<HTMLDivElement>(null);
+
+  // Profile menu: closes on Escape, on a click outside it, and when the page changes.
+  useEffect(() => {
+    if (!profileOpen) return;
+    const onDown = (e: MouseEvent) => {
+      if (!profileRef.current?.contains(e.target as Node)) setProfileOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setProfileOpen(false);
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [profileOpen]);
+  useEffect(() => setProfileOpen(false), [pathname]);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 8);
@@ -21,19 +39,20 @@ export function Nav({ user }: { user: User }) {
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
+  // Six daily tabs. Each also owns the detail pages under it (Work: filings, engagements, tickets, rules).
   const links = [
-    { href: "/", label: "Dashboard" },
-    { href: "/clients", label: "Clients" },
-    { href: "/compliance", label: "Compliance" },
-    { href: "/templates", label: "Templates" },
-    { href: "/tickets", label: "Tickets" },
-    { href: "/billing", label: "Billing" },
-    { href: "/engagements", label: "Engagements" },
-    { href: "/agent", label: "Agent" },
-    { href: "/assistant", label: "Assistant" },
-    ...(user.role === "admin" ? [{ href: "/team", label: "Team" }] : []),
+    { href: "/", label: "Dashboard", match: [] as string[] },
+    { href: "/clients", label: "Clients", match: ["/clients"] },
+    { href: "/work", label: "Work", match: ["/work", "/compliance", "/engagements", "/tickets", "/rules"] },
+    { href: "/templates", label: "Templates", match: ["/templates", "/forms"] },
+    { href: "/billing", label: "Billing", match: ["/billing"] },
+    { href: "/assistant", label: "AI Assistant", match: ["/assistant", "/agent"] },
   ];
-  const isActive = (href: string) => (href === "/" ? pathname === "/" : pathname.startsWith(href));
+  const profileLinks = [
+    ...(user.role === "admin" ? [{ href: "/team", label: "Team and roles" }] : []),
+    ...(user.role !== "staff" ? [{ href: "/rules", label: "Due-date rules" }] : []),
+  ];
+  const isActive = (l: (typeof links)[number]) => (l.href === "/" ? pathname === "/" : l.match.some((m) => pathname.startsWith(m)));
 
   async function logout() {
     await fetch("/api/auth/logout", { method: "POST" });
@@ -55,14 +74,14 @@ export function Nav({ user }: { user: User }) {
           FirmFlow
         </Link>
 
-        <nav aria-label="Main" className="hidden items-center gap-0.5 xl:flex">
+        <nav aria-label="Main" className="hidden items-center gap-1 lg:flex">
           {links.map((l) => (
             <Link
               key={l.href}
               href={l.href}
-              aria-current={isActive(l.href) ? "page" : undefined}
-              className={`whitespace-nowrap rounded-lg px-2.5 py-2 text-sm font-semibold transition-colors ${
-                isActive(l.href)
+              aria-current={isActive(l) ? "page" : undefined}
+              className={`whitespace-nowrap rounded-lg px-3 py-2 text-sm font-semibold transition-colors ${
+                isActive(l)
                   ? "bg-slate-900 text-white"
                   : "text-slate-700 hover:bg-slate-900/10 hover:text-slate-900"
               }`}
@@ -73,27 +92,44 @@ export function Nav({ user }: { user: User }) {
         </nav>
 
         <div className="flex items-center gap-2">
-          <div title={`${user.name} · ${ROLE_LABEL[user.role]}`} className="hidden items-center gap-2.5 rounded-full bg-white/70 p-1 sm:flex 2xl:pr-3">
-            <span className="grid size-8 place-items-center rounded-full bg-slate-900 text-[11px] font-bold text-white">
-              {initials(user.name)}
-            </span>
-            <span className="sr-only leading-tight 2xl:not-sr-only">
-              <span className="block whitespace-nowrap text-sm font-bold">{user.name}</span>
-              <span className="block font-mono text-[10px] uppercase tracking-wider text-slate-600">
-                {ROLE_LABEL[user.role]}
+          <div ref={profileRef} className="relative">
+            <button
+              type="button"
+              onClick={() => setProfileOpen((o) => !o)}
+              aria-haspopup="menu"
+              aria-expanded={profileOpen}
+              aria-label={`${user.name}, ${ROLE_LABEL[user.role]}: account menu`}
+              className="flex items-center gap-2.5 rounded-full bg-white/70 p-1 pr-2 transition hover:bg-white 2xl:pr-3"
+            >
+              <span className="grid size-8 place-items-center rounded-full bg-slate-900 text-[11px] font-bold text-white">{initials(user.name)}</span>
+              <span className="hidden text-left leading-tight 2xl:block">
+                <span className="block whitespace-nowrap text-sm font-bold">{user.name}</span>
+                <span className="block font-mono text-[10px] uppercase tracking-wider text-slate-600">{ROLE_LABEL[user.role]}</span>
               </span>
-            </span>
+              <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden className={`text-slate-600 transition ${profileOpen ? "rotate-180" : ""}`}>
+                <path d="M3 4.5l3 3 3-3" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            </button>
+            {profileOpen && (
+              <div role="menu" className="absolute right-0 top-full mt-2 w-60 overflow-hidden rounded-xl border border-slate-200 bg-white py-1.5 shadow-xl shadow-slate-900/15">
+                <div className="border-b border-slate-100 px-4 pb-2.5 pt-1.5">
+                  <p className="text-sm font-bold">{user.name}</p>
+                  <p className="font-mono text-[10px] uppercase tracking-wider text-slate-500">{ROLE_LABEL[user.role]}</p>
+                </div>
+                {profileLinks.map((l) => (
+                  <Link key={l.href} role="menuitem" href={l.href} className="block px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 hover:text-slate-900">
+                    {l.label}
+                  </Link>
+                ))}
+                <button role="menuitem" type="button" onClick={logout} className="block w-full px-4 py-2 text-left text-sm font-semibold text-slate-700 hover:bg-slate-50 hover:text-slate-900">
+                  Sign out
+                </button>
+              </div>
+            )}
           </div>
           <button
             type="button"
-            onClick={logout}
-            className="whitespace-nowrap rounded-lg bg-slate-900 px-3.5 py-2 text-sm font-semibold text-white transition hover:bg-slate-800"
-          >
-            Sign out
-          </button>
-          <button
-            type="button"
-            className="grid size-10 place-items-center rounded-lg text-slate-800 hover:bg-slate-900/10 xl:hidden"
+            className="grid size-10 place-items-center rounded-lg text-slate-800 hover:bg-slate-900/10 lg:hidden"
             aria-label="Menu"
             aria-expanded={menuOpen}
             aria-controls="mobile-menu"
@@ -111,17 +147,22 @@ export function Nav({ user }: { user: User }) {
       </div>
 
       {menuOpen && (
-        <nav id="mobile-menu" aria-label="Mobile" className="border-t border-slate-400/60 px-5 py-3 xl:hidden">
+        <nav id="mobile-menu" aria-label="Mobile" className="border-t border-slate-400/60 px-5 py-3 lg:hidden">
           {links.map((l) => (
             <Link
               key={l.href}
               href={l.href}
               onClick={() => setMenuOpen(false)}
-              aria-current={isActive(l.href) ? "page" : undefined}
+              aria-current={isActive(l) ? "page" : undefined}
               className={`block rounded-lg px-3 py-3 font-semibold ${
-                isActive(l.href) ? "bg-slate-900 text-white" : "text-slate-700"
+                isActive(l) ? "bg-slate-900 text-white" : "text-slate-700"
               }`}
             >
+              {l.label}
+            </Link>
+          ))}
+          {profileLinks.map((l) => (
+            <Link key={l.href} href={l.href} onClick={() => setMenuOpen(false)} className="block rounded-lg px-3 py-3 font-semibold text-slate-700">
               {l.label}
             </Link>
           ))}

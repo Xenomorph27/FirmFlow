@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { db, HOSTED, now, SEED_PASSWORD } from "./db";
 import { verifyPassword } from "./password";
+import { ensureDemoContent } from "./demo";
 
 export type Role = "admin" | "partner" | "manager" | "staff";
 export type User = {
@@ -81,6 +82,7 @@ export async function endSession() {
 
 /** The signed-in user, or null. Works in Server Components and Route Handlers. */
 export async function currentUser(): Promise<User | null> {
+  ensureDemoContent();
   const token = (await cookies()).get(COOKIE)?.value;
   if (!token) return null;
   if (HOSTED) {

@@ -1,7 +1,11 @@
 import { api, jsonBody } from "@/lib/http";
-import { ask, clearHistory } from "@/lib/agent";
+import { agentHistory, ask, clearHistory } from "@/lib/agent";
+import { geminiConfigured, geminiModel } from "@/lib/ai/gemini";
 import { AiUnavailable } from "@/lib/ai/provider";
 import { NextResponse } from "next/server";
+
+/** The current conversation, for the assistant drawer. */
+export const GET = api(async (_req, user) => ({ messages: agentHistory(user), configured: geminiConfigured(), model: geminiModel() }));
 
 /** Send a message to the agent. Returns its answer and any proposals waiting for confirmation. */
 export const POST = api(async (req, user) => {

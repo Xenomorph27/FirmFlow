@@ -16,6 +16,20 @@ const provider = () => (process.env.AI_PROVIDER ?? "ollama").toLowerCase();
 const ollamaUrl = () => process.env.OLLAMA_URL ?? "http://localhost:11434";
 export const ollamaModel = () => process.env.OLLAMA_MODEL ?? "qwen3.5:9b";
 
+/**
+ * Loads the local model in the background so the first document question doesn't wait for it
+ * (a cold load of the 9B model takes a minute or two; Ollama then keeps it for 30 minutes).
+ */
+export function warmLocalModel() {
+  if (provider() !== "ollama" || (process.env.VERCEL && !process.env.OLLAMA_URL)) return;
+  fetch(`${ollamaUrl()}/api/generate`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ model: ollamaModel(), keep_alive: "30m" }),
+    signal: AbortSignal.timeout(300_000),
+  }).catch(() => {});
+}
+
 /** Plain-text completion. */
 export async function chat(messages: ChatMessage[], opts: { maxTokens?: number } = {}): Promise<string> {
   return provider() === "anthropic" ? anthropic(messages, undefined, opts.maxTokens) : ollama(messages);
@@ -34,7 +48,7 @@ export async function chatJson<T>(messages: ChatMessage[], schema: JsonSchema): 
 }
 
 /** Short description of the active engine and whether it is reachable. */
-export async function aiStatus(): Promise<{ ok: boolean; engine: string; detail: string }> {
+export async function aiStatus(): Promise<{ ok: boolean; engine: string; detail: string; calm?: boolean }> {
   if (provider() === "anthropic") {
     const ok = Boolean(process.env.ANTHROPIC_API_KEY);
     return {
@@ -44,6 +58,13 @@ export async function aiStatus(): Promise<{ ok: boolean; engine: string; detail:
     };
   }
   const engine = `Local model (${ollamaModel()})`;
+  if (process.env.VERCEL && !process.env.OLLAMA_URL)
+    return {
+      ok: false,
+      calm: true,
+      engine,
+      detail: "Document answers run on a model inside the firm's own PC, so documents never leave it. This hosted demo has no such PC: open FirmFlow on the office machine to ask documents.",
+    };
   try {
     const res = await fetch(`${ollamaUrl()}/api/tags`, { signal: AbortSignal.timeout(3000) });
     const tags = (await res.json()) as { models?: { name: string }[] };

@@ -47,7 +47,7 @@ export default async function TicketPage({ params }: { params: Promise<{ id: str
   return (
     <div className="space-y-8">
       <div>
-        <Link href="/tickets" className="text-sm font-semibold text-slate-600 hover:text-slate-900">
+        <Link href="/work?type=tickets" className="text-sm font-semibold text-slate-600 hover:text-slate-900">
           ← All tickets
         </Link>
         <div className="mt-4 flex flex-wrap items-start justify-between gap-4">

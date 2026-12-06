@@ -157,7 +157,7 @@ export default async function Dashboard() {
       </div>
 
       <Card>
-        <CardTitle aside={<Link href="/engagements" className="text-sm font-semibold text-indigo-700 hover:underline">All engagements →</Link>}>
+        <CardTitle aside={<Link href="/work?type=engagements" className="text-sm font-semibold text-indigo-700 hover:underline">All engagements →</Link>}>
           Recent activity
         </CardTitle>
         {activity.length === 0 ? (

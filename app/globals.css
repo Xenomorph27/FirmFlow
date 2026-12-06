@@ -34,6 +34,13 @@ body {
   }
 }
 
+/* Inside the app the ribbon stays, but quiet: a faint wash that never competes with the numbers.
+   The sign-in page keeps it at full strength. */
+body:has(.app-shell) .ribbon {
+  opacity: 0.22;
+  filter: saturate(0.7);
+}
+
 ::selection {
   background: #6366f1;
   color: #fff;

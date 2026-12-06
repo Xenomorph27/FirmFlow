@@ -70,8 +70,8 @@ export default async function RulesPage() {
           </>
         }
         action={
-          <Link href="/compliance" className={buttonClass.ghost}>
-            ← Compliance calendar
+          <Link href="/work?type=filings" className={buttonClass.ghost}>
+            ← Recurring filings
           </Link>
         }
       />

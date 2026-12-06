@@ -15,7 +15,7 @@ type PagePreview = { page_no: number; text: string; filename: string; items: { k
 const SUGGESTIONS = [
   "What is the total gain or loss?",
   "What is the grand total?",
-  "List all charges and taxes",
+  "What are the total charges?",
   "Who are the parties or directors named?",
 ];
 
@@ -28,7 +28,7 @@ export function Assistant({
   initialDocs: DocumentRow[];
   engagements: { id: number; title: string; client: string }[];
   initialDocId: number | null;
-  status: { ok: boolean; engine: string; detail: string };
+  status: { ok: boolean; engine: string; detail: string; calm?: boolean };
 }) {
   const [docs, setDocs] = useState(initialDocs);
   const [docId, setDocId] = useState<number | null>(initialDocId);
@@ -73,12 +73,16 @@ export function Assistant({
     <div className="grid gap-6 lg:grid-cols-[20rem_1fr]">
       {/* Left: files */}
       <aside className="space-y-4">
-        <div className={`rounded-2xl border px-4 py-3 text-sm ${status.ok ? "border-emerald-300 bg-emerald-50" : "border-rose-300 bg-rose-50"}`}>
-          <p className={`flex items-center gap-2 font-bold ${status.ok ? "text-emerald-800" : "text-rose-800"}`}>
-            <span className={`size-2 rounded-full ${status.ok ? "pulse-dot bg-emerald-500" : "bg-rose-500"}`} />
+        <div
+          className={`rounded-2xl border px-4 py-3 text-sm ${
+            status.ok ? "border-emerald-300 bg-emerald-50" : status.calm ? "border-slate-200 bg-white" : "border-rose-300 bg-rose-50"
+          }`}
+        >
+          <p className={`flex items-center gap-2 font-bold ${status.ok ? "text-emerald-800" : status.calm ? "text-slate-800" : "text-rose-800"}`}>
+            <span className={`size-2 rounded-full ${status.ok ? "pulse-dot bg-emerald-500" : status.calm ? "bg-slate-400" : "bg-rose-500"}`} />
             {status.engine}
           </p>
-          <p className={`mt-1 ${status.ok ? "text-emerald-900" : "text-rose-900"}`}>{status.detail}</p>
+          <p className={`mt-1 ${status.ok ? "text-emerald-900" : status.calm ? "text-slate-600" : "text-rose-900"}`}>{status.detail}</p>
         </div>
 
         <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
