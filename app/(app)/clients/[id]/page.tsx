@@ -5,9 +5,12 @@ import { HttpError } from "@/lib/http";
 import { canEditProfiles, eventRulesFor, getClient, listItems, type ItemView } from "@/lib/compliance/service";
 import { canRaise, listTickets, ticketNo } from "@/lib/tickets";
 import { people } from "@/lib/queries";
-import { ENTITY_LABEL, GST_LABEL, ITEM_STATUS, PRIORITY, TICKET_STATUS, daysUntil, fmtDate } from "@/lib/format";
+import { ENTITY_LABEL, GST_LABEL, ITEM_STATUS, PRIORITY, TICKET_STATUS, daysUntil, fmtDate, fmtTime } from "@/lib/format";
 import { Badge, Card, CardTitle, Empty, Eyebrow, Tabs, buttonClass } from "@/components/ui";
 import { EventRecorder, ProfileEditor } from "@/components/compliance";
+import { NewForm } from "@/components/forms";
+import { listForms } from "@/lib/forms";
+import { FORM_STATUS, TEMPLATES } from "@/lib/templates";
 
 const ITR: Record<string, string> = {
   none: "Not handled",
@@ -53,6 +56,7 @@ export default async function ClientPage({
   const view = (["due", "overdue", "all", "filed"].includes(sp.view ?? "") ? sp.view : "all") as ItemView;
   const items = profile ? listItems(user, { view, clientId }) : [];
   const tickets = listTickets(user, { view: "all", clientId });
+  const forms = listForms(user, { clientId }).filter((f) => f.template !== "filing_review");
   const pick = (role: string) => people(role).map((p) => ({ id: p.id, name: p.name }));
   const t = new Date().toISOString().slice(0, 10);
   const shown = view === "all" ? items.filter((i) => i.due_date >= t || !["filed", "na"].includes(i.status)).slice(0, 80) : items;
@@ -125,6 +129,34 @@ export default async function ClientPage({
           canEdit={canEditProfiles(user)}
           summary={summary}
         />
+      </Card>
+
+      <Card className="overflow-hidden">
+        <CardTitle aside={<Link href="/templates" className="text-sm font-semibold text-indigo-700 hover:underline">All templates</Link>}>Forms</CardTitle>
+        <div className="border-b border-slate-100 p-5">
+          <NewForm
+            clientId={client.id}
+            label="Start form"
+            templates={TEMPLATES.filter((x) => x.attach === "client").map((x) => ({ key: x.key, title: x.title, hasPeriod: x.hasPeriod }))}
+          />
+        </div>
+        {forms.length === 0 ? (
+          <Empty>No onboarding, engagement letter or checklist yet.</Empty>
+        ) : (
+          <ul className="divide-y divide-slate-100">
+            {forms.map((f) => (
+              <li key={f.id}>
+                <Link href={`/forms/${f.id}`} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3 hover:bg-slate-50">
+                  <span className="min-w-0">
+                    <span className="block font-semibold">{f.title}</span>
+                    <span className="text-xs text-slate-500">Updated {fmtTime(f.updated_at)}</span>
+                  </span>
+                  <Badge tone={FORM_STATUS[f.status].tone}>{FORM_STATUS[f.status].label}</Badge>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
       </Card>
 
       {profile && canEditProfiles(user) && (

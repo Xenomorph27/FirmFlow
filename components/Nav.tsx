@@ -25,6 +25,7 @@ export function Nav({ user }: { user: User }) {
     { href: "/", label: "Dashboard" },
     { href: "/clients", label: "Clients" },
     { href: "/compliance", label: "Compliance" },
+    { href: "/templates", label: "Templates" },
     { href: "/tickets", label: "Tickets" },
     { href: "/engagements", label: "Engagements" },
     { href: "/assistant", label: "Assistant" },

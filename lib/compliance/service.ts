@@ -371,6 +371,41 @@ export function ensureStages(itemId?: number) {
   });
 }
 
+/**
+ * Saves a blueprint's stages. Open filings that haven't ticked any stage yet are re-laid out with the new stages;
+ * filings already under way keep the stages they started with.
+ */
+export function updateBlueprint(user: User, key: string, b: Record<string, unknown>) {
+  if (!canEditRules(user)) throw forbidden("Only partners and admins can change workflow blueprints.");
+  const bp = loadBlueprints().find((x) => x.key === key);
+  if (!bp) throw notFound("Blueprint not found.");
+  const enabled = b.enabled === undefined ? bp.enabled : b.enabled ? 1 : 0;
+  let stages = bp.stages;
+  if (b.stages !== undefined) {
+    if (!Array.isArray(b.stages) || !b.stages.length || b.stages.length > 12) throw badRequest("A blueprint needs 1 to 12 stages.");
+    stages = b.stages.map((s: Record<string, unknown>, i: number) => {
+      const title = typeof s.title === "string" ? s.title.trim().slice(0, 120) : "";
+      if (!title) throw badRequest(`Stage ${i + 1} needs a name.`);
+      if (!["preparer", "reviewer", "partner"].includes(s.role as string)) throw badRequest(`Stage ${i + 1}: pick who does it.`);
+      const offset = Number(s.offset);
+      if (!Number.isInteger(offset) || offset < -90 || offset > 30) throw badRequest(`Stage ${i + 1}: days from the due date must be between -90 and 30.`);
+      return { title, role: s.role as StageRole, offset };
+    });
+  }
+  const codes = bp.codes.split(",").map((c) => c.trim());
+  tx(() => {
+    db().prepare("UPDATE blueprints SET stages = ?, enabled = ?, updated_at = ? WHERE key = ?").run(JSON.stringify(stages), enabled, now(), key);
+    db()
+      .prepare(
+        `DELETE FROM item_stages WHERE compliance_id IN (
+           SELECT ci.id FROM compliance_items ci WHERE ci.code IN (${codes.map(() => "?").join(",")}) AND ci.status NOT IN ('filed','na')
+             AND NOT EXISTS (SELECT 1 FROM item_stages d WHERE d.compliance_id = ci.id AND d.done_at IS NOT NULL))`,
+      )
+      .run(...codes);
+  });
+  ensureStages();
+}
+
 function moveStages(itemId: number, due: string) {
   for (const s of db().prepare("SELECT id, offset_days FROM item_stages WHERE compliance_id = ? AND done_at IS NULL").all(itemId) as { id: number; offset_days: number }[])
     db().prepare("UPDATE item_stages SET due_date = ? WHERE id = ?").run(addDays(due, s.offset_days), s.id);

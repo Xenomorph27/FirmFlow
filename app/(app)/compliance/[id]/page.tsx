@@ -5,8 +5,11 @@ import { HttpError } from "@/lib/http";
 import { getItem, itemHistory, itemStages, loadBlueprints } from "@/lib/compliance/service";
 import { people } from "@/lib/queries";
 import { EVENT_LABEL, ITEM_STATUS, daysUntil, fmtDate, fmtTime } from "@/lib/format";
-import { Badge, Card, CardTitle, Empty, Eyebrow } from "@/components/ui";
+import { Badge, Card, CardTitle, Empty, Eyebrow, buttonClass } from "@/components/ui";
 import { ItemActions, StageList } from "@/components/compliance";
+import { NewForm } from "@/components/forms";
+import { listForms } from "@/lib/forms";
+import { FORM_STATUS } from "@/lib/templates";
 
 export default async function ItemPage({ params }: { params: Promise<{ id: string }> }) {
   const user = await requireUser();
@@ -19,6 +22,7 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
   }
   const history = itemHistory(it.id);
   const stages = itemStages(it.id);
+  const review = listForms(user, { template: "filing_review", complianceId: it.id })[0];
   const blueprint = loadBlueprints().find((b) => b.enabled && b.codes.split(",").includes(it.code));
   const canManage = user.role === "admin" || it.manager_id === user.id || it.partner_id === user.id;
   const s = ITEM_STATUS[it.status];
@@ -105,6 +109,24 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
           </div>
         </Card>
       )}
+
+      <Card className="flex flex-wrap items-center justify-between gap-4 p-5">
+        <div className="min-w-0">
+          <h2 className="font-bold">Filing and audit review checklist</h2>
+          <p className="mt-0.5 text-sm text-slate-600">
+            {review
+              ? `${FORM_STATUS[review.status].label}${review.approved_by_name ? ` · ${review.approved_by_name}` : ""}`
+              : "Reconciliation checks, working-paper sign-off, UDIN and filing reference, partner approval."}
+          </p>
+        </div>
+        {review ? (
+          <Link href={`/forms/${review.id}`} className={buttonClass.dark}>
+            Open checklist
+          </Link>
+        ) : (
+          !done && <NewForm compact complianceId={it.id} label="Start review checklist" templates={[{ key: "filing_review", title: "Filing review", hasPeriod: false }]} />
+        )}
+      </Card>
 
       <Card>
         <CardTitle>History</CardTitle>
