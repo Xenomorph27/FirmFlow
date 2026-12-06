@@ -87,8 +87,8 @@ export function Nav({ user }: { user: User }) {
     >
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-5">
         <Link href="/" className="flex items-center gap-2.5 text-lg font-extrabold tracking-tight">
-          <span className="grid size-9 place-items-center rounded-full bg-white">
-            <Image src="/logo.png" alt="" width={34} height={34} priority />
+          <span className="grid size-9 shrink-0 place-items-center overflow-hidden rounded-full bg-white ring-1 ring-slate-900/10">
+            <Image src="/logo.png" alt="" width={34} height={34} priority className="size-full scale-[1.3] object-cover" />
           </span>
           FirmFlow
         </Link>

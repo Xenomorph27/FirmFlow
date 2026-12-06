@@ -11,7 +11,7 @@ const jetbrains = JetBrains_Mono({ variable: "--font-jetbrains", subsets: ["lati
 export const metadata: Metadata = {
   title: { default: "FirmFlow · LambTech", template: "%s · FirmFlow" },
   description: "Work allocation, approvals, team conversation and document answers for CA, CS and compliance firms.",
-  icons: { icon: "/logo.png" },
+  icons: { icon: "/logo-round.png" },
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

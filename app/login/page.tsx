@@ -20,8 +20,8 @@ export default async function LoginPage() {
       <div className="grid w-full max-w-5xl items-center gap-12 lg:grid-cols-[1.1fr_1fr]">
         <div>
           <div className="flex items-center gap-3 text-2xl font-extrabold tracking-tight">
-            <span className="grid size-11 place-items-center rounded-full bg-white shadow-sm">
-              <Image src="/logo.png" alt="" width={40} height={40} priority />
+            <span className="grid size-11 shrink-0 place-items-center overflow-hidden rounded-full bg-white ring-1 ring-slate-900/10 shadow-sm">
+              <Image src="/logo.png" alt="" width={40} height={40} priority className="size-full scale-[1.3] object-cover" />
             </span>
             FirmFlow
           </div>
