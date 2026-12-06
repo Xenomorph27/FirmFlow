@@ -199,8 +199,48 @@ async function modelRead(docId: number, pageNo: number, text: string): Promise<R
     rows.push({ kind, label: String(t[1] ?? "").slice(0, 200), amount: Math.round(amount * 100) / 100, date: String(t[3] ?? "") });
   }
   const facts = (out.f ?? []).filter((f) => f?.[0] && f?.[1]).map((f) => [String(f[0]).slice(0, 100), String(f[1]).slice(0, 500)] as [string, string]);
-  saveRows(docId, pageNo, rows, facts, text.length > PAGE_CHAR_LIMIT ? "model (page truncated)" : "model");
-  return rows;
+  const checked = matchPrintedSubtotal(text, rows);
+  const method = text.length > PAGE_CHAR_LIMIT ? "model (page truncated)" : checked ? "model (column fixed by page subtotal)" : "model";
+  saveRows(docId, pageNo, checked ?? rows, facts, method);
+  return checked ?? rows;
+}
+
+/**
+ * The model sometimes copies the wrong column of a table row (e.g. the buy value instead of the net P/L).
+ * When the page prints its own subtotal and the model's line items don't add up to it, try each column of
+ * those rows in turn; if exactly one column adds up to the printed subtotal, use that column.
+ * Returns the corrected rows, or null when nothing needed (or could safely be) changed.
+ */
+function matchPrintedSubtotal(text: string, rows: Row[]): Row[] | null {
+  const items = rows.filter((r) => r.kind === "line_item");
+  const totals = rows.filter((r) => r.kind === "subtotal" || r.kind === "total").map((r) => r.amount);
+  if (items.length < 2 || !totals.length) return null;
+  const near = (a: number, b: number) => Math.abs(a - b) < 0.011;
+  const sum = (xs: number[]) => Math.round(xs.reduce((a, b) => a + b, 0) * 100) / 100;
+  if (totals.some((t) => near(sum(items.map((r) => r.amount)), t))) return null;
+
+  // Find each item's source line: an unused line with two or more figures, one of them the model's amount.
+  const lines = splitLines(text);
+  const used = new Set<number>();
+  const source: number[][] = [];
+  for (const it of items) {
+    const idx = lines.findIndex((l, i) => !used.has(i) && l.nums.length >= 2 && l.nums.some((n) => near(n.value, it.amount)));
+    if (idx < 0) return null;
+    used.add(idx);
+    source.push(lines[idx].nums.map((n) => n.value));
+  }
+  const width = Math.max(...source.map((s) => s.length));
+  const fits: number[][] = [];
+  for (let k = 0; k < width; k++) {
+    for (const pick of [(s: number[]) => s[s.length - 1 - k], (s: number[]) => s[k]]) {
+      const col = source.map(pick);
+      if (col.some((v) => v === undefined)) continue;
+      if (totals.some((t) => near(sum(col), t)) && !fits.some((f) => f.every((v, i) => v === col[i]))) fits.push(col);
+    }
+  }
+  if (fits.length !== 1) return null;
+  let i = 0;
+  return rows.map((r) => (r.kind === "line_item" ? { ...r, amount: Math.round(fits[0][i++] * 100) / 100 } : r));
 }
 
 function saveRows(docId: number, pageNo: number, rows: Row[], facts: [string, string][], method: string) {
