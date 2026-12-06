@@ -102,9 +102,12 @@ export function Ribbon() {
     el.appendChild(canvas);
     el.dataset.live = "1";
 
+    // The ribbon is a soft gradient, so drawing it at half resolution and letting the browser scale it up
+    // looks the same and costs the GPU a quarter of the work, leaving it free for scrolling and clicks.
+    const SCALE = 0.5;
     const draw = (t: number) => {
-      const w = Math.max(1, Math.round(el.clientWidth));
-      const h = Math.max(1, Math.round(el.clientHeight));
+      const w = Math.max(1, Math.round(el.clientWidth * SCALE));
+      const h = Math.max(1, Math.round(el.clientHeight * SCALE));
       if (canvas.width !== w || canvas.height !== h) {
         canvas.width = w;
         canvas.height = h;
@@ -121,8 +124,13 @@ export function Ribbon() {
     let ro: ResizeObserver | undefined;
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const t0 = performance.now() - 8000;
+    // The motion is slow, so 30 frames a second is plenty and halves the work again.
+    let last = 0;
     const loop = (now: number) => {
-      draw((now - t0) / 1000);
+      if (now - last >= 32) {
+        last = now;
+        draw((now - t0) / 1000);
+      }
       raf = requestAnimationFrame(loop);
     };
     const sync = () => {
