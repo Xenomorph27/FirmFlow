@@ -33,12 +33,12 @@ demo users, clients and engagements.
 | Priya Iyer | `priya@firmflow.local` | Staff |
 
 All seeded accounts share the demo password set as `SEED_PASSWORD` in `lib/db.ts`; the sign-in page's
-account shortcuts fill it in for you. Add more people from the **Team** page.
+account shortcuts fill it in for you. Add more people from **Team and roles** in the avatar menu (top right).
 
 Make sure the **Ollama app is running** before using the assistant; the assistant page shows a green
 status when it can reach the model.
 
-To use the **Agent**, create a key in Google AI Studio, paste it after `GEMINI_API_KEY=` in
+To use the **AI Assistant**'s firm-data side, create a key in Google AI Studio, paste it after `GEMINI_API_KEY=` in
 `FirmFlow\.env.local` (the file is already there and is ignored by git), and restart `npm run dev`. Everything else
 works without it.
 
@@ -64,15 +64,32 @@ Set these in the Vercel project (Settings → Environment Variables), then redep
 | Variable | Needed | What it does |
 |---|---|---|
 | `FIRMFLOW_DEMO_PASSWORD` | Yes | Password for the seeded accounts on the hosted copy. The default one is public in this repo, so the hosted copy refuses it; until this is set, nobody can sign in. |
-| `GEMINI_API_KEY` | Optional | Turns on the Agent. Anyone who can sign in can spend it. |
+| `GEMINI_API_KEY` | Optional | Turns on the AI Assistant's firm-data side. Anyone who can sign in can spend it. |
+
+**Team chat on the hosted copy:** each server instance has its own database, so two people can land on different
+instances and not see each other's messages. Chat demos properly on this PC (or once FirmFlow has a shared
+database).
 
 ---
 
 ## How it works
 
+The top bar has six tabs: **Dashboard, Clients, Work, Templates, Billing, AI Assistant**, plus **Chat** and the
+avatar menu (Team and roles, Due-date rules, Sign out).
+
+- **Work** lists everything open for your clients behind filter pills: *All*, *Recurring filings* (the compliance
+  calendar), *Engagements* and *Tickets*. Each kind keeps its own data, rules and detail page; old links to
+  `/compliance`, `/engagements` and `/tickets` open the matching filter.
+- **AI Assistant** has two sides, picked at the top: *Clients, filings and the books* (the Gemini agent, below) and
+  *Ask a document* (the local document assistant, with page citations). The **Ask AI** button bottom right opens
+  the agent from any screen.
+- **Chat** is firm-wide: public channels (#general, #gst-desk, #audit-season to start; anyone can add one) and
+  direct messages between two people. `@Name` mentions are highlighted and ticket numbers like `T-0002` link to
+  the ticket. Messages refresh every few seconds and the header shows unread counts. Nothing leaves FirmFlow.
+
 ### Standard automation
 
-**Due dates are rules, not fixed dates.** *Compliance → Rules and extensions* lists 45 rules (GST, TDS/TCS, advance
+**Due dates are rules, not fixed dates.** *Work → Recurring filings → Rules and extensions* lists 45 rules (GST, TDS/TCS, advance
 tax, income tax, ROC/LLP, payroll, FEMA/RBI, and event-based filings), each with its due day, months after the
 period, a different date for the last period of the year if needed, and the client conditions it applies to.
 - Edit a rule and every client's open filings move with it.
@@ -101,7 +118,7 @@ period, a different date for the last period of the year if needed, and the clie
 
 ### AI agent (Gemini)
 
-The **Agent** page answers questions and prepares work using tools that apply the signed-in user's permissions:
+The AI Assistant's **firm-data side** (and the Ask AI drawer) answers questions and prepares work using tools that apply the signed-in user's permissions:
 the compliance calendar (the only source of due dates), client lists and forms, and the **firm's database**.
 The firm's real database isn't connected yet, so `lib/firmdb.ts` stands in for it: a separate, read-only SQLite
 file (`FirmFlow-data\firm-source.db`) of 8 demo entities with registrations, directors, three years of
@@ -195,12 +212,13 @@ app/
   login/                    sign-in page
   (app)/                    everything behind sign-in
     page.tsx                dashboard
-    engagements/            list, new, and [id] detail (tasks, stages, chat, documents, invoice, history)
-    assistant/              document assistant
-    agent/                  Gemini agent with confirm / cancel proposals
-    compliance/, rules/     calendar, filing detail with stages, rules and extensions
+    work/                   one list of filings, engagements and tickets with filter pills
+    engagements/            new, and [id] detail (tasks, stages, chat, documents, invoice, history)
+    assistant/              AI Assistant: Gemini agent (firm data) and document Q&A with citations
+    compliance/, rules/     filing detail with stages; rules and extensions
     templates/, forms/      templates and blueprints; one form page for every template
-    tickets/, billing/      tickets; invoices and payout statements
+    tickets/, billing/      ticket detail and new; invoices and payout statements
+    chat/                   team chat: channels and direct messages
     team/                   admin: members and roles
   api/                      JSON endpoints used by the pages (all permission-checked)
 components/                 UI (styled like the LambTech website; reactbits/ = React Bits components)
@@ -221,6 +239,8 @@ lib/billing.ts              ticket invoices and worker payouts
 lib/templates.ts, forms.ts  template definitions and the form workflow
 lib/blueprints.ts           default workflow blueprints
 lib/agent.ts, ai/gemini.ts  the agent's tools and loop; Gemini REST client
+lib/chat.ts, schema-chat.ts team chat and its demo channels
+lib/demo.ts                 demo forms, tickets, invoices, payouts and a billable engagement for a fresh database
 lib/firmdb.ts               stand-in for the firm's database (demo, read-only)
 lib/schema-v4.ts            tables for rules, forms, stages, billing and the agent
 lib/schema-v2.ts            newer tables and one-time upgrades of an existing database

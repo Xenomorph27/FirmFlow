@@ -32,6 +32,25 @@ export function Nav({ user }: { user: User }) {
   }, [profileOpen]);
   useEffect(() => setProfileOpen(false), [pathname]);
 
+  // Unread chat messages for the header badge; checked every 20 seconds while the tab is visible.
+  const [unread, setUnread] = useState(0);
+  useEffect(() => {
+    let live = true;
+    const check = () => {
+      if (document.hidden) return;
+      fetch("/api/chat")
+        .then((r) => (r.ok ? r.json() : null))
+        .then((j) => live && j && setUnread(j.unread ?? 0))
+        .catch(() => {});
+    };
+    check();
+    const t = setInterval(check, 20_000);
+    return () => {
+      live = false;
+      clearInterval(t);
+    };
+  }, [pathname]);
+
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 8);
     onScroll();
@@ -92,6 +111,24 @@ export function Nav({ user }: { user: User }) {
         </nav>
 
         <div className="flex items-center gap-2">
+          <Link
+            href="/chat"
+            aria-current={pathname.startsWith("/chat") ? "page" : undefined}
+            aria-label={unread ? `Team chat, ${unread} unread` : "Team chat"}
+            className={`relative inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold transition-colors ${
+              pathname.startsWith("/chat") ? "bg-slate-900 text-white" : "text-slate-700 hover:bg-slate-900/10 hover:text-slate-900"
+            }`}
+          >
+            <svg width="18" height="18" viewBox="0 0 20 20" fill="none" aria-hidden>
+              <path d="M4 4.5h12a1 1 0 011 1v7a1 1 0 01-1 1H9l-4 3v-3H4a1 1 0 01-1-1v-7a1 1 0 011-1z" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
+            </svg>
+            <span className="hidden sm:inline">Chat</span>
+            {unread > 0 && (
+              <span className="absolute -right-1 -top-1 grid min-w-5 place-items-center rounded-full bg-rose-600 px-1 font-mono text-[10px] font-bold leading-5 text-white">
+                {unread > 99 ? "99+" : unread}
+              </span>
+            )}
+          </Link>
           <div ref={profileRef} className="relative">
             <button
               type="button"

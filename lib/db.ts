@@ -7,6 +7,10 @@ import path from "node:path";
 import { hashPassword } from "./password";
 import { migrateV2 } from "./schema-v2";
 import { migrateV4, SCHEMA_VERSION } from "./schema-v4";
+import { migrateChat } from "./schema-chat";
+
+/** Bumped when a migration is added, so a running dev server re-runs them on its open connection. */
+const APP_SCHEMA = SCHEMA_VERSION * 100 + 1;
 
 /**
  * Data lives beside the project (Desktop\FirmFlow-data), not inside it: the dev
@@ -180,7 +184,7 @@ type GlobalDb = typeof globalThis & { __firmflowDb?: DatabaseSync; __firmflowSch
 /** One shared connection per server process (survives dev hot reloads). */
 export function db(): DatabaseSync {
   const g = globalThis as GlobalDb;
-  if (g.__firmflowDb && g.__firmflowSchema === SCHEMA_VERSION) return g.__firmflowDb;
+  if (g.__firmflowDb && g.__firmflowSchema === APP_SCHEMA) return g.__firmflowDb;
   let conn = g.__firmflowDb;
   if (!conn) {
     adoptLegacyData();
@@ -195,8 +199,10 @@ export function db(): DatabaseSync {
   migrateV2(conn);
   // CA automation rebuild: rules, templates, blueprints, ticket billing, agent.
   migrateV4(conn);
+  // Team chat: channels, direct messages, read markers.
+  migrateChat(conn);
   g.__firmflowDb = conn;
-  g.__firmflowSchema = SCHEMA_VERSION;
+  g.__firmflowSchema = APP_SCHEMA;
   return conn;
 }
 
