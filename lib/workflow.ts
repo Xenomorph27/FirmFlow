@@ -157,6 +157,7 @@ export function actOnTask(user: User, taskId: number, action: TaskAction, reason
     case "return":
       if (!isManagerOf(user, e)) throw forbidden("Only the engagement's manager can review tasks.");
       if (task.status !== "submitted") throw badRequest("Only submitted work can be reviewed.");
+      if (action === "approve" && isAssignee) throw forbidden("You can't approve your own work.");
       if (action === "return" && !reason) throw badRequest("Say why you're returning it.");
       next = action === "approve" ? "approved" : "returned";
       event = action === "approve" ? "task_approved" : "task_returned";

@@ -27,9 +27,9 @@ demo users, clients and engagements.
 | Account | Email | What they are | Access |
 |---|---|---|---|
 | Prasad Akhani | `admin@firmflow.local` | Partner (FCA) | Administrator |
-| Kenil Thakkar | `partner@firmflow.local` | Partner (FCA, DISA, Registered Valuer) | Partner |
+| Kenil Thakkar | `partner@firmflow.local` | Partner (FCA, DISA, Registered Valuer) | Administrator |
 | Saunak Santoki | `manager@firmflow.local` | Chartered Accountant (ICAI Member) | Manager |
-| Maulik Shah | `maulik@firmflow.local` | CA Finalist (Group-2 Cleared) | Staff |
+| Maulik Shah | `maulik@firmflow.local` | CA Finalist (Group-2 Cleared) | Administrator |
 | Janvi Sabhaya | `janvi@firmflow.local` | CA Finalist | Staff |
 
 The rest of the team (Niranjan Gupta, Aakash Prajapati, Gautam Dabhi, Hitesh Chaudhary, Mayur Thakkar, Shlok

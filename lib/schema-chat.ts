@@ -49,7 +49,7 @@ export function migrateChat(conn: DatabaseSync) {
   const admin = uid("admin@firmflow.local");
   const partner = uid("partner@firmflow.local");
   const manager = uid("manager@firmflow.local");
-  const arjun = uid("maulik@firmflow.local");
+  const arjun = uid("hitesh@firmflow.local");
   const priya = uid("janvi@firmflow.local");
   if (!admin || !partner || !manager || !arjun || !priya) return;
 
@@ -72,18 +72,18 @@ export function migrateChat(conn: DatabaseSync) {
     const general = channel("general", "Firm-wide announcements and anything that doesn't fit elsewhere", admin, 24 * 30);
     say.run(general, admin, "Welcome to FirmFlow chat. Use #gst-desk and #audit-season for work threads; DMs for one-to-one.", at(24 * 6));
     say.run(general, partner, "Reminder: office closes at 4 pm on Friday. Anything due Monday, finish and submit by Thursday please.", at(26));
-    say.run(general, manager, "Noted. @Maulik Shah @Janvi Sabhaya please update your filing stages on the Work tab before you leave today.", at(25));
+    say.run(general, manager, "Noted. @Hitesh Chaudhary @Janvi Sabhaya please update your filing stages on the Work tab before you leave today.", at(25));
     say.run(general, arjun, "Will do 👍", at(24.5));
 
     const gst = channel("gst-desk", "GST returns, notices and reconciliations", manager, 24 * 20);
     say.run(gst, manager, "GSTR-1 for Apex and Metro is due on the 11th. 2B for November is out, start the matching today.", at(30));
     say.run(gst, arjun, "Apex purchase register matched to 2B. Two invoices from a transporter are missing in 2B, about ₹48k ITC. Holding them for now.", at(9));
     say.run(gst, priya, "Zenith ASMT-10 reply working is reported on T-0002. Supplier confirmation still pending.", at(5));
-    say.run(gst, manager, "Thanks Janvi, I'll review T-0002 this afternoon. @Maulik Shah add the missing-ITC note to the filing review checklist.", at(4.5));
+    say.run(gst, manager, "Thanks Janvi, I'll review T-0002 this afternoon. @Hitesh Chaudhary add the missing-ITC note to the filing review checklist.", at(4.5));
 
     const audit = channel("audit-season", "Tax audit and statutory audit coordination", partner, 24 * 25);
     say.run(audit, partner, "Zenith tax audit (3CA-3CD) is signed off and ready to bill. Good work everyone.", at(70));
-    say.run(audit, manager, "Statutory audit support: fixed-asset roll-forward went back to Maulik for half-rate depreciation on additions after 3 Oct.", at(50));
+    say.run(audit, manager, "Statutory audit support: fixed-asset roll-forward went back to Hitesh for half-rate depreciation on additions after 3 Oct.", at(50));
     say.run(audit, arjun, "Fixing it now, will resubmit by tomorrow.", at(48));
 
     const d1 = dm(manager, priya, 24 * 10);

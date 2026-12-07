@@ -1,5 +1,5 @@
 import type { DatabaseSync } from "node:sqlite";
-import { RENAMED, ROSTER } from "./roster";
+import { RENAMED, ROSTER, ROSTER_VERSION } from "./roster";
 
 /**
  * Brings a database up to the firm's current roster (lib/roster.ts), once:
@@ -13,6 +13,31 @@ const FLAG = "roster-v1";
 
 export function migrateRoster(conn: DatabaseSync) {
   conn.exec("CREATE TABLE IF NOT EXISTS app_flags (key TEXT PRIMARY KEY, set_at INTEGER NOT NULL)");
+  renameDemoPeople(conn);
+  syncRoster(conn);
+}
+
+/**
+ * When lib/roster.ts changes someone's access, title or active flag (and ROSTER_VERSION goes up), copy those
+ * onto the existing accounts once. Names, emails, passwords and history are left alone.
+ */
+function syncRoster(conn: DatabaseSync) {
+  const key = `roster-sync-${ROSTER_VERSION}`;
+  if (conn.prepare("SELECT 1 FROM app_flags WHERE key = ?").get(key)) return;
+  if (!conn.prepare("SELECT 1 FROM users WHERE email = 'admin@firmflow.local'").get()) return;
+  const set = conn.prepare("UPDATE users SET role = ?, title = ?, active = ? WHERE email = ?");
+  conn.exec("BEGIN");
+  try {
+    for (const r of ROSTER) set.run(r.role, r.title, r.active ? 1 : 0, r.email);
+    conn.prepare("INSERT INTO app_flags (key, set_at) VALUES (?, ?)").run(key, Date.now());
+    conn.exec("COMMIT");
+  } catch (e) {
+    conn.exec("ROLLBACK");
+    throw e;
+  }
+}
+
+function renameDemoPeople(conn: DatabaseSync) {
   if (conn.prepare("SELECT 1 FROM app_flags WHERE key = ?").get(FLAG)) return;
   const seeded = conn.prepare("SELECT password_hash FROM users WHERE email = 'admin@firmflow.local'").get() as
     | { password_hash: string }

@@ -219,7 +219,7 @@ function backfillRuleKeys(conn: DatabaseSync) {
 /** Demo hourly rates and ticket billing terms for the demo accounts. */
 function seedDemoBilling(conn: DatabaseSync) {
   const rate = conn.prepare("UPDATE users SET pay_rate = ? WHERE email = ? AND pay_rate = 0");
-  rate.run(450, "maulik@firmflow.local");
+  rate.run(450, "hitesh@firmflow.local");
   rate.run(650, "janvi@firmflow.local");
   rate.run(1200, "manager@firmflow.local");
   conn.exec(`UPDATE tickets SET client_billing = 'hourly', client_amount = 2500,

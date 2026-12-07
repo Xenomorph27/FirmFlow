@@ -569,7 +569,7 @@ export function actOnItem(
     case "approve":
       if (!manage) throw forbidden("Only the client's manager or partner can approve.");
       if (it.status !== "submitted") throw badRequest("Only submitted work can be approved.");
-      if (isAssignee && user.role === "staff") throw forbidden("You can't approve your own work.");
+      if (isAssignee) throw forbidden("You can't approve your own work.");
       return set({ status: "approved" }, "item_approved");
     case "return":
       if (!manage) throw forbidden("Only the client's manager or partner can return work.");

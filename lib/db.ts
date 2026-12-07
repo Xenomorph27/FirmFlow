@@ -12,7 +12,7 @@ import { migrateRoster } from "./schema-roster";
 import { ROSTER } from "./roster";
 
 /** Bumped when a migration is added, so a running dev server re-runs them on its open connection. */
-const APP_SCHEMA = SCHEMA_VERSION * 100 + 2;
+const APP_SCHEMA = SCHEMA_VERSION * 100 + 3;
 
 /**
  * Data lives beside the project (Desktop\FirmFlow-data), not inside it: the dev
@@ -266,7 +266,7 @@ function seed(conn: DatabaseSync) {
   const id = (email: string) => ids.get(email)!;
   const partner = id("partner@firmflow.local");
   const manager = id("manager@firmflow.local");
-  const arjun = id("maulik@firmflow.local");
+  const arjun = id("hitesh@firmflow.local");
   const priya = id("janvi@firmflow.local");
   const managerName = ROSTER.find((u) => u.email === "manager@firmflow.local")!.name;
 
@@ -309,7 +309,7 @@ function seed(conn: DatabaseSync) {
   addEvent.run(e3, manager, "sent_to_partner", "All tasks approved; sent for partner review", t - 3 * day);
 
   const addMsg = conn.prepare("INSERT INTO messages (engagement_id, user_id, body, created_at) VALUES (?,?,?,?)");
-  addMsg.run(e1, manager, "Maulik, please start with April to June. Client sent the purchase register yesterday.", t - 5 * day);
+  addMsg.run(e1, manager, "Hitesh, please start with April to June. Client sent the purchase register yesterday.", t - 5 * day);
   addMsg.run(e1, arjun, "Done for Q1. Two invoices from Zenith look off by ₹2,000, flagged in the sheet.", t - day);
   addMsg.run(e2, priya, "Q3 vouching is about 60% done; waiting on bank statements for December.", t - 2 * day);
 

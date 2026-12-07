@@ -1,8 +1,11 @@
 /**
  * The firm's people, seeded into every fresh copy. Each entry is a name and what the person is (their title);
- * `role` is only what FirmFlow lets them do. The first five are the main sign-in accounts the demo data is
- * built around (their emails are referenced by the demo seeds). The last three are outside the firm (another
- * practice, or a past affiliation), so they are listed but can't sign in or be assigned work.
+ * `role` is only what FirmFlow lets them do (admins: Prasad, Kenil and Maulik). The demo seeds build their
+ * sample work around partner@, manager@, hitesh@ and janvi@; only staff and managers can be assigned work.
+ * The last three are outside the firm (another practice, or a past affiliation), so they are listed but can't
+ * sign in or be assigned work.
+ *
+ * Changing a role, title or active flag here: also bump ROSTER_VERSION, so existing copies pick it up.
  */
 export type RosterPerson = {
   name: string;
@@ -22,9 +25,9 @@ const p = (name: string, email: string, role: RosterPerson["role"], title: strin
 
 export const ROSTER: RosterPerson[] = [
   p("Prasad Akhani", "admin@firmflow.local", "admin", "Partner (FCA)"),
-  p("Kenil Thakkar", "partner@firmflow.local", "partner", "Partner (FCA, DISA, Registered Valuer)"),
+  p("Kenil Thakkar", "partner@firmflow.local", "admin", "Partner (FCA, DISA, Registered Valuer)"),
   p("Saunak Santoki", "manager@firmflow.local", "manager", "Chartered Accountant (ICAI Member)"),
-  p("Maulik Shah", "maulik@firmflow.local", "staff", "CA Finalist (Group-2 Cleared)"),
+  p("Maulik Shah", "maulik@firmflow.local", "admin", "CA Finalist (Group-2 Cleared)"),
   p("Janvi Sabhaya", "janvi@firmflow.local", "staff", "CA Finalist"),
   p("Niranjan Gupta", "niranjan@firmflow.local", "partner", "Partner (ACA)"),
   p("Aakash Prajapati", "aakash@firmflow.local", "staff", "Tax & Compliance Consultant"),
@@ -39,8 +42,19 @@ export const ROSTER: RosterPerson[] = [
   p("Sambhav Raichandani", "sambhav@firmflow.local", "staff", "Article Trainee (Listed at B R I S K A & Associates LLP)", false),
 ];
 
-/** The five accounts shown as one-click shortcuts on the sign-in page (everyone else signs in by email). */
-export const MAIN_ACCOUNTS = ROSTER.slice(0, 5).map((r) => r.email);
+/** Bump when a role, title or active flag above changes; existing copies then copy them from this list once. */
+export const ROSTER_VERSION = 2;
+
+/** One-click shortcuts on the sign-in page, one or more per kind of access (everyone else signs in by email). */
+export const MAIN_ACCOUNTS = [
+  "admin@firmflow.local",
+  "partner@firmflow.local",
+  "maulik@firmflow.local",
+  "niranjan@firmflow.local",
+  "manager@firmflow.local",
+  "hitesh@firmflow.local",
+  "janvi@firmflow.local",
+];
 
 /** Earlier demo names, mapped to who replaced them (used once to update an existing copy). */
 export const RENAMED: [oldName: string, oldEmail: string, newEmail: string][] = [

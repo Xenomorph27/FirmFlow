@@ -64,7 +64,7 @@ function seedDemoContent() {
   const admin = person("admin@firmflow.local");
   const partner = person("partner@firmflow.local");
   const manager = person("manager@firmflow.local");
-  const arjun = person("maulik@firmflow.local");
+  const arjun = person("hitesh@firmflow.local");
   const priya = person("janvi@firmflow.local");
   const apex = clientId("Apex Logistics");
   const zenith = clientId("Zenith Supplies");

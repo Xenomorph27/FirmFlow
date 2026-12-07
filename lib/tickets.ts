@@ -191,6 +191,7 @@ export function actOnTicket(user: User, id: number, action: TicketAction, input:
     case "resolve":
       if (!canReview(user, t)) throw forbidden("Only the person who raised the ticket (or a partner) can resolve it.");
       if (t.status !== "reported") throw badRequest("The assignee hasn't reported a result yet.");
+      if (isAssignee) throw forbidden("You can't resolve a ticket you worked on; whoever raised it (or a partner) reviews it.");
       return set({ status: "resolved", resolved_at: now(), reopen_reason: "" }, "ticket_resolved", "", () => draftForTicket(user, id));
     case "reopen":
       if (!canReview(user, t)) throw forbidden("Only the person who raised the ticket (or a partner) can reopen it.");
