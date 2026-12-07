@@ -24,11 +24,13 @@ export function Assistant({
   engagements,
   initialDocId,
   status,
+  gemini,
 }: {
   initialDocs: DocumentRow[];
   engagements: { id: number; title: string; client: string }[];
   initialDocId: number | null;
   status: { ok: boolean; engine: string; detail: string; calm?: boolean };
+  gemini: { configured: boolean; model: string };
 }) {
   const [docs, setDocs] = useState(initialDocs);
   const [docId, setDocId] = useState<number | null>(initialDocId);
@@ -83,6 +85,24 @@ export function Assistant({
             {status.engine}
           </p>
           <p className={`mt-1 ${status.ok ? "text-emerald-900" : status.calm ? "text-slate-600" : "text-rose-900"}`}>{status.detail}</p>
+        </div>
+
+        {/* Gemini: the other engine, for testing with a PDF (stateless, so it also works on the hosted demo). */}
+        <div className={`rounded-2xl border px-4 py-3 text-sm ${gemini.configured ? "border-indigo-200 bg-indigo-50/70" : "border-slate-200 bg-white"}`}>
+          <p className={`flex items-center gap-2 font-bold ${gemini.configured ? "text-indigo-900" : "text-slate-800"}`}>
+            <span className={`size-2 rounded-full ${gemini.configured ? "bg-indigo-500" : "bg-slate-400"}`} />
+            Gemini <span className="font-mono text-xs font-normal">{gemini.model}</span>
+          </p>
+          <p className={`mt-1 ${gemini.configured ? "text-indigo-950/80" : "text-slate-600"}`}>
+            {gemini.configured
+              ? "For testing: attach a PDF and ask Gemini about it. Its text is sent to Google; figures it lists are added up by FirmFlow's code."
+              : "Not set up yet: add GEMINI_API_KEY to use it."}
+          </p>
+          {gemini.configured && (
+            <a href="/assistant?mode=firm" className="mt-2 inline-block font-semibold text-indigo-700 hover:underline">
+              Ask a PDF with Gemini →
+            </a>
+          )}
         </div>
 
         <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">

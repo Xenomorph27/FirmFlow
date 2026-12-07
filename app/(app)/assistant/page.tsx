@@ -28,7 +28,7 @@ export default async function AssistantPage({ searchParams }: { searchParams: Pr
       points: [
         `Reads the compliance calendar, filing rules and the firm's database (${agentFacts().entities} entities) with your permissions.`,
         "Can propose a ticket, form or event filing; nothing changes until you press Confirm.",
-        "Uses Google Gemini. Uploaded documents, DSC and portal details are never sent.",
+        "Uses Google Gemini. DSC and portal details are never sent; a PDF you attach here for testing is.",
       ],
     },
     {
@@ -38,7 +38,7 @@ export default async function AssistantPage({ searchParams }: { searchParams: Pr
       points: [
         "Upload a statement, invoice, ledger or certificate and ask in plain language.",
         "Totals are added up by code from figures read off each page, not by the model.",
-        "Runs on a model inside the firm's PC: documents never leave it.",
+        "On the local model, documents never leave the firm's PC. Gemini is there too, for testing with a PDF.",
       ],
     },
   ];
@@ -99,7 +99,8 @@ export default async function AssistantPage({ searchParams }: { searchParams: Pr
           <Agent initial={agentHistory(user)} configured={configured} model={geminiModel()} />
           <p className="text-xs text-slate-500">
             What you type here, earlier answers in this conversation, and the data its tools look up (client names, filings, figures from the
-            firm&apos;s database) are sent to Google&apos;s Gemini API. Uploaded documents, DSC and portal details are never sent.
+            firm&apos;s database) are sent to Google&apos;s Gemini API, and so is the text of a PDF you attach here for testing. Documents
+            uploaded to FirmFlow&apos;s files, DSC and portal details are never sent.
           </p>
         </>
       ) : (
@@ -117,6 +118,8 @@ async function DocumentsMode({ user, userDoc }: { user: Awaited<ReturnType<typeo
     .filter((e) => e.status !== "approved")
     .map((e) => ({ id: e.id, title: e.title, client: e.client_name }));
   return (
-    <Assistant initialDocs={docs} engagements={engagements} initialDocId={userDoc ? Number(userDoc) : (docs[0]?.id ?? null)} status={await aiStatus()} />
+    <Assistant initialDocs={docs} engagements={engagements} initialDocId={userDoc ? Number(userDoc) : (docs[0]?.id ?? null)} status={await aiStatus()}
+      gemini={{ configured: geminiConfigured(), model: geminiModel() }}
+    />
   );
 }

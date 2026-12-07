@@ -6,7 +6,8 @@ handed out by a manager, reported back by the worker, and billed: a client invoi
 when the ticket is resolved. Engagements and the **document assistant** from the first build are still here. Built by LambTech from the *FirmFlow: product requirements and path to pilot* draft.
 
 The app, the database, uploaded files and the document assistant's model (Ollama) run on this PC. **The Agent is the
-exception:** what you type to it and the data its tools look up are sent to Google's Gemini API (see "AI agent").
+exception:** what you type to it, the data its tools look up, and the text of any PDF you attach to it for testing are
+sent to Google's Gemini API (see "AI agent").
 **Use demo data only.** This is a pilot build, not a production system (see "Limits" below).
 
 ---
@@ -134,7 +135,14 @@ shows a summary written by FirmFlow (not by the model) with Confirm and Cancel, 
 confirm it, once. Confirmed proposals run through the same checks as the buttons.
 
 Sent to Google: your messages, the agent's earlier answers in the conversation, and the tool results. Not sent:
-uploaded documents, DSC or portal details. Model: `GEMINI_MODEL` (default `gemini-3.5-flash-lite`).
+documents uploaded to FirmFlow's files, DSC or portal details. Model: `GEMINI_MODEL` (default `gemini-3.5-flash-lite`).
+
+**Ask a PDF with Gemini (testing).** The agent has an **Attach PDF** button (up to 4 MB, digital PDFs). FirmFlow
+reads the PDF's text and keeps it in the browser tab; each question sends that text and the question to Gemini in
+one call with no tools, so nothing in the PDF can trigger a proposal. Nothing is stored, which is why it also works
+on the hosted demo. When an answer needs a total, Gemini lists the figures and FirmFlow's code adds them up. The
+PDF's text goes to Google, so use test documents only (`lib/pdfask.ts`). On the firm's PC, the local-model
+**Ask a document** assistant remains the way to ask real documents without them leaving the PC.
 
 ### Special automation: tickets and billing
 
