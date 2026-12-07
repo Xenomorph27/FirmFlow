@@ -21,7 +21,7 @@ npm install        # first time only
 npm run dev
 ```
 
-Open **http://localhost:3100** and sign in. On first start the app creates its database in **`Desktop\FirmFlow-data`** (beside this folder) with
+Open **http://localhost:3100** and sign in (the hosted demo is at **https://firmflow.lambtech.in**). On first start the app creates its database in **`Desktop\FirmFlow-data`** (beside this folder) with
 demo users, clients and engagements.
 
 | Account | Email | What they are | Access |

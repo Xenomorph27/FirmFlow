@@ -28,7 +28,7 @@ export default async function LoginPage() {
             FirmFlow
           </div>
           <h1 className="mt-8 text-balance text-4xl font-extrabold leading-[1.08] tracking-tight sm:text-5xl">
-            Your CA practice, <span className="bg-gradient-to-r from-indigo-600 via-purple-600 to-pink-600 bg-clip-text text-transparent">on autopilot.</span>
+            Run your compliance practice <span className="bg-gradient-to-r from-indigo-600 via-purple-600 to-pink-600 bg-clip-text text-transparent">from one place.</span>
           </h1>
           <p className="mt-5 max-w-lg text-lg leading-relaxed text-slate-600">
             Standard automation for every recurring GST, income tax, TDS, ROC and payroll filing, and special
