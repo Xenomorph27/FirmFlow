@@ -24,13 +24,17 @@ npm run dev
 Open **http://localhost:3100** and sign in. On first start the app creates its database in **`Desktop\FirmFlow-data`** (beside this folder) with
 demo users, clients and engagements.
 
-| Account | Email | Role |
-|---|---|---|
-| Asha Verma | `admin@firmflow.local` | Administrator |
-| Rohan Mehta | `partner@firmflow.local` | Partner |
-| Neha Kapoor | `manager@firmflow.local` | Manager |
-| Arjun Rao | `arjun@firmflow.local` | Staff |
-| Priya Iyer | `priya@firmflow.local` | Staff |
+| Account | Email | What they are | Access |
+|---|---|---|---|
+| Prasad Akhani | `admin@firmflow.local` | Partner (FCA) | Administrator |
+| Kenil Thakkar | `partner@firmflow.local` | Partner (FCA, DISA, Registered Valuer) | Partner |
+| Saunak Santoki | `manager@firmflow.local` | Chartered Accountant (ICAI Member) | Manager |
+| Maulik Shah | `maulik@firmflow.local` | CA Finalist (Group-2 Cleared) | Staff |
+| Janvi Sabhaya | `janvi@firmflow.local` | CA Finalist | Staff |
+
+The rest of the team (Niranjan Gupta, Aakash Prajapati, Gautam Dabhi, Hitesh Chaudhary, Mayur Thakkar, Shlok
+Upmanyu, Navin Panwar, Hemant Suthar) sign in with `firstname@firmflow.local`. Arpit Parikh, Mohammad Ubaid and
+Sambhav Raichandani are listed but not active (outside the firm). The full list, with titles, is `lib/roster.ts`.
 
 All seeded accounts share the demo password set as `SEED_PASSWORD` in `lib/db.ts`; the sign-in page's
 account shortcuts fill it in for you. Add more people from **Team and roles** in the avatar menu (top right).

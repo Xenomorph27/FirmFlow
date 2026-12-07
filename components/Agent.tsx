@@ -10,7 +10,7 @@ const SUGGESTIONS = [
   "What's overdue, and what falls due in the next two weeks?",
   "Work out Apex Logistics' GSTR-3B for 2026-11 from the books.",
   "Any TDS shortfall for Zenith Supplies in FY 2026-27 Q2?",
-  "Zenith's ITC in GSTR-2B is short this month. Raise a ticket for Priya to reconcile it, due in 5 days.",
+  "Zenith's ITC in GSTR-2B is short this month. Raise a ticket for Janvi to reconcile it, due in 5 days.",
   "Metro Corp appointed a new director on 2026-12-02. Record it.",
 ];
 

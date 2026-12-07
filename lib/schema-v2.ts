@@ -104,8 +104,8 @@ function seedV2(conn: DatabaseSync) {
     (conn.prepare("SELECT id FROM users WHERE email = ?").get(email) as { id: number } | undefined)?.id;
   const partner = uid("partner@firmflow.local");
   const manager = uid("manager@firmflow.local");
-  const arjun = uid("arjun@firmflow.local");
-  const priya = uid("priya@firmflow.local");
+  const arjun = uid("maulik@firmflow.local");
+  const priya = uid("janvi@firmflow.local");
   if (!partner || !manager || !arjun || !priya) return;
   const cid = (like: string) =>
     (conn.prepare("SELECT id FROM clients WHERE name LIKE ?").get(`${like}%`) as { id: number } | undefined)?.id;

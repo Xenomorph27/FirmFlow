@@ -1,6 +1,7 @@
 import Image from "next/image";
 import { redirect } from "next/navigation";
 import { currentUser } from "@/lib/auth";
+import { MAIN_ACCOUNTS } from "@/lib/roster";
 import { db, DEMO_PASSWORD_SET, HOSTED, SEED_PASSWORD } from "@/lib/db";
 import { LoginForm } from "@/components/LoginForm";
 import { ROLE_LABEL } from "@/lib/format";
@@ -11,9 +12,10 @@ export default async function LoginPage() {
   if (await currentUser()) redirect("/");
   // Seeded demo accounts, shown as one-click shortcuts. Only the local copy fills in the password; the hosted
   // copy's password is a secret set in Vercel and never sent to the browser.
+  // Only the five main accounts; everyone else on the team signs in with their own email.
   const demo = db()
-    .prepare("SELECT name, email, role FROM users WHERE email LIKE '%@firmflow.local' AND active = 1 ORDER BY id")
-    .all() as { name: string; email: string; role: string }[];
+    .prepare(`SELECT name, email, role FROM users WHERE active = 1 AND email IN (${MAIN_ACCOUNTS.map(() => "?").join(",")}) ORDER BY id`)
+    .all(...MAIN_ACCOUNTS) as { name: string; email: string; role: string }[];
 
   return (
     <div className="relative flex min-h-screen items-center justify-center overflow-hidden px-5 py-12">

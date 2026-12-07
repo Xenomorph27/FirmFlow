@@ -20,7 +20,7 @@ export default async function TeamPage() {
           <CardTitle aside={<span className="font-mono text-xs text-slate-500">{team.length} people</span>}>Members</CardTitle>
           <ul className="divide-y divide-slate-100">
             {team.map((p) => (
-              <li key={p.id} className="flex items-center gap-3 px-5 py-3.5">
+              <li key={p.id} className={`flex items-center gap-3 px-5 py-3.5 ${p.active ? "" : "opacity-60"}`}>
                 <Avatar name={p.name} />
                 <span className="min-w-0 flex-1">
                   <span className="block font-bold">{p.name}</span>
@@ -29,6 +29,7 @@ export default async function TeamPage() {
                     {p.department && ` · ${p.department}`}
                   </span>
                 </span>
+                {!p.active && <Badge tone="slate">Not active</Badge>}
                 <Badge tone={p.role === "admin" ? "red" : p.role === "partner" ? "indigo" : p.role === "manager" ? "amber" : "slate"}>
                   {ROLE_LABEL[p.role]}
                 </Badge>

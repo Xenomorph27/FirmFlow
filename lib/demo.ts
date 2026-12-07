@@ -64,8 +64,8 @@ function seedDemoContent() {
   const admin = person("admin@firmflow.local");
   const partner = person("partner@firmflow.local");
   const manager = person("manager@firmflow.local");
-  const arjun = person("arjun@firmflow.local");
-  const priya = person("priya@firmflow.local");
+  const arjun = person("maulik@firmflow.local");
+  const priya = person("janvi@firmflow.local");
   const apex = clientId("Apex Logistics");
   const zenith = clientId("Zenith Supplies");
   const metro = clientId("Metro Corp");
@@ -215,7 +215,7 @@ function seedDemoContent() {
   task.run(eng, "Reconcile turnover with GSTR-9", priya.id, day(-9), "", ago(8));
   task.run(eng, "Draft 3CD and notes to the partner", arjun.id, day(-6), "", ago(5));
   const ev = db().prepare("INSERT INTO events (engagement_id, task_id, user_id, action, detail, created_at) VALUES (?, NULL, ?, ?, ?, ?)");
-  ev.run(eng, partner.id, "created", "Engagement created and assigned to Neha Kapoor", ago(28));
+  ev.run(eng, partner.id, "created", `Engagement created and assigned to ${manager.name}`, ago(28));
   ev.run(eng, manager.id, "sent_to_partner", "All tasks approved; sent for partner review", ago(4));
   ev.run(eng, partner.id, "partner_approved", "Signed off; ready to bill", ago(3));
 

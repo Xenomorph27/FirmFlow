@@ -8,9 +8,11 @@ import { hashPassword } from "./password";
 import { migrateV2 } from "./schema-v2";
 import { migrateV4, SCHEMA_VERSION } from "./schema-v4";
 import { migrateChat } from "./schema-chat";
+import { migrateRoster } from "./schema-roster";
+import { ROSTER } from "./roster";
 
 /** Bumped when a migration is added, so a running dev server re-runs them on its open connection. */
-const APP_SCHEMA = SCHEMA_VERSION * 100 + 1;
+const APP_SCHEMA = SCHEMA_VERSION * 100 + 2;
 
 /**
  * Data lives beside the project (Desktop\FirmFlow-data), not inside it: the dev
@@ -201,6 +203,8 @@ export function db(): DatabaseSync {
   migrateV4(conn);
   // Team chat: channels, direct messages, read markers.
   migrateChat(conn);
+  // The firm's people (renames the earlier demo people on an existing copy, once).
+  migrateRoster(conn);
   g.__firmflowDb = conn;
   g.__firmflowSchema = APP_SCHEMA;
   return conn;
@@ -256,17 +260,15 @@ function seed(conn: DatabaseSync) {
 
   conn.exec("BEGIN");
   const addUser = conn.prepare(
-    "INSERT INTO users (name, email, role, title, department, password_hash) VALUES (?,?,?,?,?,?)",
+    "INSERT INTO users (name, email, role, title, department, password_hash, active) VALUES (?,?,?,?, '', ?, ?)",
   );
-  const users = [
-    ["Asha Verma", "admin@firmflow.local", "admin", "Firm administrator", "Operations"],
-    ["Rohan Mehta", "partner@firmflow.local", "partner", "Managing partner", "Tax"],
-    ["Neha Kapoor", "manager@firmflow.local", "manager", "Audit manager", "Tax"],
-    ["Arjun Rao", "arjun@firmflow.local", "staff", "Article assistant", "Tax"],
-    ["Priya Iyer", "priya@firmflow.local", "staff", "Semi-qualified", "Compliance"],
-  ] as const;
-  const ids = users.map((u) => Number(addUser.run(...u, hash).lastInsertRowid));
-  const [, partner, manager, arjun, priya] = ids;
+  const ids = new Map(ROSTER.map((u) => [u.email, Number(addUser.run(u.name, u.email, u.role, u.title, hash, u.active ? 1 : 0).lastInsertRowid)]));
+  const id = (email: string) => ids.get(email)!;
+  const partner = id("partner@firmflow.local");
+  const manager = id("manager@firmflow.local");
+  const arjun = id("maulik@firmflow.local");
+  const priya = id("janvi@firmflow.local");
+  const managerName = ROSTER.find((u) => u.email === "manager@firmflow.local")!.name;
 
   const addClient = conn.prepare("INSERT INTO clients (name, gstin, contact) VALUES (?,?,?)");
   const c1 = Number(addClient.run("Apex Logistics Ltd", "29AABCA1234F1Z5", "accounts@apex.example").lastInsertRowid);
@@ -299,15 +301,15 @@ function seed(conn: DatabaseSync) {
   const addEvent = conn.prepare(
     "INSERT INTO events (engagement_id, user_id, action, detail, created_at) VALUES (?,?,?,?,?)",
   );
-  addEvent.run(e1, partner, "created", "Engagement created and assigned to Neha Kapoor", t - 6 * day);
+  addEvent.run(e1, partner, "created", `Engagement created and assigned to ${managerName}`, t - 6 * day);
   addEvent.run(e1, arjun, "task_submitted", "Download GSTR-2B JSON for all months", t - day);
-  addEvent.run(e2, partner, "created", "Engagement created and assigned to Neha Kapoor", t - 20 * day);
+  addEvent.run(e2, partner, "created", `Engagement created and assigned to ${managerName}`, t - 20 * day);
   addEvent.run(e2, manager, "task_returned", "Fixed-asset register roll-forward: half-rate depreciation", t - 2 * day);
-  addEvent.run(e3, partner, "created", "Engagement created and assigned to Neha Kapoor", t - 12 * day);
+  addEvent.run(e3, partner, "created", `Engagement created and assigned to ${managerName}`, t - 12 * day);
   addEvent.run(e3, manager, "sent_to_partner", "All tasks approved; sent for partner review", t - 3 * day);
 
   const addMsg = conn.prepare("INSERT INTO messages (engagement_id, user_id, body, created_at) VALUES (?,?,?,?)");
-  addMsg.run(e1, manager, "Arjun, please start with April to June. Client sent the purchase register yesterday.", t - 5 * day);
+  addMsg.run(e1, manager, "Maulik, please start with April to June. Client sent the purchase register yesterday.", t - 5 * day);
   addMsg.run(e1, arjun, "Done for Q1. Two invoices from Zenith look off by ₹2,000, flagged in the sheet.", t - day);
   addMsg.run(e2, priya, "Q3 vouching is about 60% done; waiting on bank statements for December.", t - 2 * day);
 
