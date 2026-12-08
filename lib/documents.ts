@@ -9,6 +9,8 @@ import { getEngagement, visibleWhere } from "./access";
 import { getTicket, ticketVisible } from "./tickets";
 import { parseFile, UnsupportedFile } from "./docs/parse";
 import { kickIndexer } from "./docs/indexer";
+import { localModelHere } from "./ai/provider";
+import { insertReadPages, SAMPLE_STORED, sampleForBytes } from "./samples";
 
 export type DocumentRow = {
   id: number;
@@ -27,13 +29,15 @@ export type DocumentRow = {
   pages_done: number;
   pages_failed: number;
   pages_layout: number;
+  /** 1 for the built-in sample files (lib/sample-files.ts). */
+  sample: number;
 };
 
 export const MAX_UPLOAD_BYTES = 25 * 1024 * 1024;
 
 const DOC_SELECT = `
   SELECT d.id, d.engagement_id, e.title AS engagement_title, d.ticket_id, tk.title AS ticket_title, d.owner_id, u.name AS owner_name,
-         d.filename, d.kind, d.page_count, d.status, d.error, d.created_at,
+         d.filename, d.kind, d.page_count, d.status, d.error, d.created_at, d.sample,
          (SELECT COUNT(*) FROM doc_pages p WHERE p.doc_id = d.id AND p.status = 'done') AS pages_done,
          (SELECT COUNT(*) FROM doc_pages p WHERE p.doc_id = d.id AND p.status = 'failed') AS pages_failed,
          (SELECT COUNT(*) FROM doc_pages p WHERE p.doc_id = d.id AND p.method = 'layout') AS pages_layout
@@ -87,6 +91,11 @@ export async function saveUpload(user: User, file: File, engagementId: number | 
     throw badRequest("This file couldn't be read.");
   }
 
+  // A built-in sample file is recognised by its bytes. Where no local model can read it (the hosted demo),
+  // it comes in already read, so the demo works end to end; anywhere else the model reads it like any file.
+  const sample = sampleForBytes(bytes);
+  const preRead = sample && !localModelHere() ? sample : null;
+
   const ext = path.extname(file.name).toLowerCase().replace(/[^.a-z0-9]/g, "");
   const storedName = `${randomUUID()}${ext}`;
   fs.writeFileSync(path.join(UPLOAD_DIR, storedName), bytes);
@@ -95,13 +104,27 @@ export async function saveUpload(user: User, file: File, engagementId: number | 
     const id = Number(
       db()
         .prepare(
-          "INSERT INTO documents (engagement_id, ticket_id, owner_id, filename, stored_name, kind, page_count, status, created_at) VALUES (?,?,?,?,?,?,?, 'queued', ?)",
+          "INSERT INTO documents (engagement_id, ticket_id, owner_id, filename, stored_name, kind, page_count, status, sample, created_at) VALUES (?,?,?,?,?,?,?,?,?,?)",
         )
-        .run(engagementId, ticketId, user.id, file.name.slice(0, 200), storedName, parsed.kind, parsed.pages.length, now())
+        .run(
+          engagementId,
+          ticketId,
+          user.id,
+          file.name.slice(0, 200),
+          storedName,
+          parsed.kind,
+          preRead ? preRead.pages.length : parsed.pages.length,
+          preRead ? "ready" : "queued",
+          sample ? 1 : 0,
+          now(),
+        )
         .lastInsertRowid,
     );
-    const addPage = db().prepare("INSERT INTO doc_pages (doc_id, page_no, text) VALUES (?,?,?)");
-    parsed.pages.forEach((text, i) => addPage.run(id, i + 1, text));
+    if (preRead) insertReadPages(db(), id, preRead);
+    else {
+      const addPage = db().prepare("INSERT INTO doc_pages (doc_id, page_no, text) VALUES (?,?,?)");
+      parsed.pages.forEach((text, i) => addPage.run(id, i + 1, text));
+    }
     if (engagementId) {
       db()
         .prepare("INSERT INTO events (engagement_id, user_id, action, detail, created_at) VALUES (?,?,?,?,?)")
@@ -109,7 +132,7 @@ export async function saveUpload(user: User, file: File, engagementId: number | 
     }
     return id;
   });
-  kickIndexer();
+  if (!preRead) kickIndexer();
   return docId;
 }
 
@@ -118,10 +141,12 @@ export function deleteDocument(user: User, docId: number) {
   if (doc.owner_id !== user.id && user.role !== "admin") throw forbidden("Only the uploader or an admin can delete this file.");
   const row = db().prepare("SELECT stored_name FROM documents WHERE id = ?").get(docId) as { stored_name: string };
   db().prepare("DELETE FROM documents WHERE id = ?").run(docId);
-  fs.rmSync(path.join(UPLOAD_DIR, row.stored_name), { force: true });
+  if (!row.stored_name.startsWith(SAMPLE_STORED)) fs.rmSync(path.join(UPLOAD_DIR, row.stored_name), { force: true });
 }
 
-export function storedPath(docId: number): string {
+/** Where the original file is: a path in the upload folder, or the public URL of a pre-loaded sample. */
+export function storedFile(docId: number): { path: string } | { url: string } {
   const row = db().prepare("SELECT stored_name FROM documents WHERE id = ?").get(docId) as { stored_name: string };
-  return path.join(UPLOAD_DIR, row.stored_name);
+  if (row.stored_name.startsWith(SAMPLE_STORED)) return { url: `/samples/${encodeURIComponent(row.stored_name.slice(SAMPLE_STORED.length))}` };
+  return { path: path.join(UPLOAD_DIR, row.stored_name) };
 }

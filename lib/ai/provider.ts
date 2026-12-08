@@ -1,4 +1,5 @@
 import "server-only";
+import { AsyncLocalStorage } from "node:async_hooks";
 
 /**
  * The AI connector. Default is the local Ollama model, so documents never leave the PC.
@@ -15,6 +16,25 @@ export class AiUnavailable extends Error {}
 const provider = () => (process.env.AI_PROVIDER ?? "ollama").toLowerCase();
 const ollamaUrl = () => process.env.OLLAMA_URL ?? "http://localhost:11434";
 export const ollamaModel = () => process.env.OLLAMA_MODEL ?? "qwen3.5:9b";
+
+/** False on the hosted demo, which has no local model to reach (unless OLLAMA_URL points at one). */
+export const localModelHere = () => provider() !== "ollama" || !(process.env.VERCEL && !process.env.OLLAMA_URL);
+
+/**
+ * Runs fn with Gemini answering every chat/chatJson call made inside it. Used only for the built-in sample
+ * files on the hosted demo (made-up data, see lib/samples.ts); a firm's own documents never take this path.
+ */
+const viaGemini = new AsyncLocalStorage<true>();
+export const withGemini = <T,>(fn: () => Promise<T>): Promise<T> => viaGemini.run(true, fn);
+
+async function gemini(messages: ChatMessage[], schema?: JsonSchema): Promise<unknown> {
+  const { generateJson, generateText } = await import("./gemini");
+  const system = messages.filter((m) => m.role === "system").map((m) => m.content).join("\n\n");
+  const contents = messages
+    .filter((m) => m.role !== "system")
+    .map((m) => ({ role: m.role === "assistant" ? ("model" as const) : ("user" as const), parts: [{ text: m.content }] }));
+  return schema ? generateJson(system, contents, schema) : generateText(system, contents);
+}
 
 /**
  * Loads the local model in the background so the first document question doesn't wait for it
@@ -33,11 +53,13 @@ export function warmLocalModel() {
 
 /** Plain-text completion. */
 export async function chat(messages: ChatMessage[], opts: { maxTokens?: number } = {}): Promise<string> {
+  if (viaGemini.getStore()) return (await gemini(messages)) as string;
   return provider() === "anthropic" ? anthropic(messages, undefined, opts.maxTokens) : ollama(messages);
 }
 
 /** Completion constrained to a JSON schema; returns the parsed object. */
 export async function chatJson<T>(messages: ChatMessage[], schema: JsonSchema): Promise<T> {
+  if (viaGemini.getStore()) return (await gemini(messages, schema)) as T;
   const raw =
     provider() === "anthropic" ? await anthropic(messages, schema) : await ollama(messages, schema);
   const cleaned = raw.trim().replace(/^```(?:json)?\s*|\s*```$/g, "");
@@ -64,7 +86,8 @@ export async function aiStatus(): Promise<{ ok: boolean; engine: string; detail:
       ok: false,
       calm: true,
       engine,
-      detail: "Document answers run on a model inside the firm's own PC, so documents never leave it. This hosted demo has no such PC: open FirmFlow on the office machine to ask documents.",
+      detail:
+        "Document answers run on a model inside the firm's own PC, so documents never leave it. This hosted demo has no such PC, so it answers questions on the sample files (made-up data) with Gemini instead. Your own files need FirmFlow on the office machine.",
     };
   try {
     const res = await fetch(`${ollamaUrl()}/api/tags`, { signal: AbortSignal.timeout(3000) });

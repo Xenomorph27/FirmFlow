@@ -8,6 +8,7 @@ import type { AnswerMeta } from "@/lib/docs/answer";
 import { Badge, buttonClass } from "./ui";
 import { DocStatus } from "./engagement";
 import ShinyText from "./reactbits/ShinyText";
+import { SamplePicker, sampleQuestions } from "./SamplePicker";
 
 type Msg = { id: number | string; role: "user" | "assistant"; content: string; meta: Partial<AnswerMeta>; created_at: number };
 type PagePreview = { page_no: number; text: string; filename: string; items: { kind: string; label: string; amount: number }[] };
@@ -149,6 +150,9 @@ export function Assistant({
             <span className="font-bold">{uploading ? "Uploading and splitting pages…" : "Drop a file or click to upload"}</span>
             <span className="text-xs text-slate-500">PDF (digital), Excel, Word, CSV, text · up to 25 MB</span>
           </button>
+          <div className="mt-3 text-sm text-slate-500">
+            No file handy? <SamplePicker align="left" disabled={uploading} onPick={upload} />
+          </div>
           {uploadError && (
             <p role="alert" className="mt-3 rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">
               {uploadError}
@@ -173,7 +177,7 @@ export function Assistant({
                   >
                     <span className="block truncate text-sm font-semibold">{d.filename}</span>
                     <span className="mt-1 flex items-center justify-between gap-2">
-                      <span className="truncate text-xs text-slate-500">{d.engagement_title ?? "My files"}</span>
+                      <span className="truncate text-xs text-slate-500">{d.engagement_title ?? (d.ticket_title ? `Ticket: ${d.ticket_title}` : "My files")}</span>
                       <DocStatus doc={d} />
                     </span>
                   </button>
@@ -260,7 +264,7 @@ function Chat({ doc, onDeleted }: { doc: DocumentRow; onDeleted: () => void }) {
         <div className="min-w-0 flex-1">
           <h2 className="truncate text-lg font-bold text-white">{doc.filename}</h2>
           <p className="text-xs text-slate-400">
-            {doc.page_count} page{doc.page_count === 1 ? "" : "s"} · {doc.engagement_title ?? "My files"} · uploaded {fmtTime(doc.created_at)}
+            {doc.page_count} page{doc.page_count === 1 ? "" : "s"} · {doc.engagement_title ?? (doc.ticket_title ? `Ticket: ${doc.ticket_title}` : "My files")} · uploaded {fmtTime(doc.created_at)}
             {doc.status === "ready" && doc.pages_layout > 0 && ` · ${doc.pages_layout} page${doc.pages_layout === 1 ? "" : "s"} read by learned layout, the rest by the model`}
           </p>
         </div>
@@ -311,7 +315,7 @@ function Chat({ doc, onDeleted }: { doc: DocumentRow; onDeleted: () => void }) {
           <div className="py-6 text-center">
             <p className="text-slate-300">{ready ? "Ask anything about this document." : "You can ask once reading finishes."}</p>
             <div className="mt-4 flex flex-wrap justify-center gap-2">
-              {SUGGESTIONS.map((s) => (
+              {(doc.sample && sampleQuestions(doc.filename).length ? sampleQuestions(doc.filename) : SUGGESTIONS).map((s) => (
                 <button
                   key={s}
                   disabled={!ready || asking}

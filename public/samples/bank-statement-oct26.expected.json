@@ -1,0 +1,12 @@
+{
+  "transactions": 30,
+  "opening_balance": 485000,
+  "total_withdrawals": 619775.13,
+  "total_deposits": 1882460,
+  "closing_balance": 1747684.87,
+  "gst_paid": 64320,
+  "biggest_withdrawal": {
+    "amount": 186400,
+    "narration": "NEFT-SALARY OCT 2026"
+  }
+}

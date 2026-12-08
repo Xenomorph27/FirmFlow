@@ -1,0 +1,20 @@
+{
+  "invoices": 30,
+  "total_of_all_invoices": 1750648,
+  "biggest_invoice": {
+    "invoice": "PI/2618",
+    "total": 110212
+  },
+  "total_taxable_value": 1483600,
+  "cgst": 77535,
+  "sgst": 77535,
+  "igst": 111978,
+  "total_itc": 267048,
+  "taxable_value_by_supplier": {
+    "Shakti Steel Traders": 178500,
+    "Prime Office Supplies": 253800,
+    "Orient Packaging Pvt Ltd": 429200,
+    "Deccan Tyres and Spares": 301700,
+    "Coastal Fuel Services": 320400
+  }
+}

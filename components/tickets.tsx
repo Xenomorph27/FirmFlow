@@ -10,6 +10,7 @@ import { Avatar, Card, CardTitle, Empty, buttonClass, inputClass } from "./ui";
 import { DocStatus } from "./engagement";
 import { ErrorLine, useAction } from "./useAction";
 import { BillingFields, type Terms } from "./billing";
+import { SamplePicker } from "./SamplePicker";
 
 type Person = { id: number; name: string; pay_rate?: number };
 
@@ -306,34 +307,38 @@ export function TicketFiles({ id, initial }: { id: number; initial: DocumentRow[
     return () => clearInterval(t);
   }, [reading, id]);
 
+  const upload = (file: File) =>
+    run(async () => {
+      const fd = new FormData();
+      fd.append("file", file);
+      fd.append("ticketId", String(id));
+      await call("/api/documents", "POST", fd);
+      const { documents } = await call<{ documents: DocumentRow[] }>(`/api/documents?ticket=${id}`, "GET");
+      setDocs(documents);
+    });
+
   return (
     <Card>
       <CardTitle
         aside={
-          <>
+          <div className="flex items-center">
             <input
               ref={fileRef}
               type="file"
               accept=".pdf,.xlsx,.docx,.csv,.txt,.md"
               className="hidden"
-              onChange={async (e) => {
+              onChange={(e) => {
                 const file = e.target.files?.[0];
                 e.target.value = "";
-                if (!file) return;
-                const fd = new FormData();
-                fd.append("file", file);
-                fd.append("ticketId", String(id));
-                await run(async () => {
-                  await call("/api/documents", "POST", fd);
-                  const { documents } = await call<{ documents: DocumentRow[] }>(`/api/documents?ticket=${id}`, "GET");
-                  setDocs(documents);
-                });
+                if (file) upload(file);
               }}
             />
+            <SamplePicker label="Use a sample" disabled={busy} onPick={upload} />
+            <span className="mx-2 text-slate-300" aria-hidden>·</span>
             <button disabled={busy} onClick={() => fileRef.current?.click()} className="text-sm font-semibold text-indigo-700 hover:underline">
               {busy ? "Uploading…" : "+ Attach file"}
             </button>
-          </>
+          </div>
         }
       >
         Client records

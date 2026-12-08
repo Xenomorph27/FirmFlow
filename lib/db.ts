@@ -12,7 +12,7 @@ import { migrateRoster } from "./schema-roster";
 import { ROSTER } from "./roster";
 
 /** Bumped when a migration is added, so a running dev server re-runs them on its open connection. */
-const APP_SCHEMA = SCHEMA_VERSION * 100 + 3;
+const APP_SCHEMA = SCHEMA_VERSION * 100 + 4;
 
 /**
  * Data lives beside the project (Desktop\FirmFlow-data), not inside it: the dev
@@ -192,6 +192,8 @@ export function db(): DatabaseSync {
     adoptLegacyData();
     fs.mkdirSync(UPLOAD_DIR, { recursive: true });
     conn = new DatabaseSync(path.join(DATA_DIR, "firmflow.db"));
+    // Wait for a lock instead of failing at once: build workers and the dev server can open the file together.
+    conn.exec("PRAGMA busy_timeout = 10000");
     conn.exec(SCHEMA);
     upgrade(conn);
     const count = conn.prepare("SELECT COUNT(*) AS n FROM users").get() as { n: number };
@@ -205,6 +207,8 @@ export function db(): DatabaseSync {
   migrateChat(conn);
   // The firm's people (renames the earlier demo people on an existing copy, once).
   migrateRoster(conn);
+  // Sample files: marks which documents are the built-in samples (see lib/samples.ts).
+  addColumn(conn, "documents", "sample", "INTEGER NOT NULL DEFAULT 0");
   g.__firmflowDb = conn;
   g.__firmflowSchema = APP_SCHEMA;
   return conn;
@@ -220,11 +224,19 @@ export const plain = <T,>(rows: unknown[]): T[] => rows.map((r) => ({ ...(r as o
 export const plainOne = <T,>(row: unknown): T | undefined => (row ? ({ ...(row as object) } as T) : undefined);
 
 /** Adds columns introduced after a database was first created. */
+function addColumn(conn: DatabaseSync, table: string, column: string, def: string) {
+  const cols = conn.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[];
+  if (cols.some((c) => c.name === column)) return;
+  try {
+    conn.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${def}`);
+  } catch (e) {
+    // Another process (a parallel build worker) added it first.
+    if (!/duplicate column/i.test(String((e as Error).message))) throw e;
+  }
+}
+
 function upgrade(conn: DatabaseSync) {
-  const add = (table: string, column: string, def: string) => {
-    const cols = conn.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[];
-    if (!cols.some((c) => c.name === column)) conn.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${def}`);
-  };
+  const add = (table: string, column: string, def: string) => addColumn(conn, table, column, def);
   add("documents", "patterns", "TEXT NOT NULL DEFAULT ''");
   add("documents", "pattern_state", "TEXT NOT NULL DEFAULT ''");
   add("doc_pages", "method", "TEXT NOT NULL DEFAULT ''");

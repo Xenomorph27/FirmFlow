@@ -1,4 +1,4 @@
-// Builds samples/invoice-apex-small.pdf: a sample one-page GST tax invoice with known totals.
+// Builds public/samples/invoice-apex-small.pdf: a sample one-page GST tax invoice with known totals.
 import fs from "node:fs";
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 
@@ -10,6 +10,9 @@ const items = [
 ];
 const fmt = (n) => n.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const doc = await PDFDocument.create();
+// Fixed dates, so every run gives the same bytes (the app recognises its sample files by their SHA-256).
+doc.setCreationDate(new Date("2026-10-02T00:00:00Z"));
+doc.setModificationDate(new Date("2026-10-02T00:00:00Z"));
 const f = await doc.embedFont(StandardFonts.Helvetica);
 const b = await doc.embedFont(StandardFonts.HelveticaBold);
 const page = doc.addPage([595, 842]);
@@ -38,5 +41,5 @@ t(`Grand Total: ${fmt(total)}`, 380, y, b, 11); y -= 30;
 t("Bank: HDFC Bank, A/c 50200012345678, IFSC HDFC0001234", 40, y); y -= 15;
 t("Authorised signatory: Rakesh Menon, Director", 40, y);
 
-fs.writeFileSync(new URL("../samples/invoice-apex-small.pdf", import.meta.url), await doc.save());
+fs.writeFileSync(new URL("../public/samples/invoice-apex-small.pdf", import.meta.url), await doc.save());
 console.log({ subtotal: sub, igst, grand_total: total, line_items: items.length });

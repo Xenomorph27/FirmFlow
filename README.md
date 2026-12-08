@@ -53,7 +53,7 @@ works without it.
 |---|---|
 | `npm run dev` | Start FirmFlow at http://localhost:3100 |
 | `npm run reset` | Delete the database and uploads (stop the app first); the next start re-seeds |
-| `npm run sample` | Re-create `samples/trading-statement-fy26.pdf` and its expected answers |
+| `npm run samples` | Re-create the sample files in `public/samples` and their expected answers |
 | `npm run build` then `npm start` | Faster production mode, same port |
 
 ### Hosted demo (Vercel)
@@ -194,8 +194,34 @@ question → model decides: calculation or lookup?
   documents take the full per-page time. Closing GPU-heavy apps (games, launchers) speeds the model up.
 - Questions take roughly 10–60 seconds.
 
-**Try it:** upload `samples/trading-statement-fy26.pdf` (20 pages, 240 trades) and ask *"What is the total gain
-or loss?"*. The correct figures are in `samples/trading-statement-fy26.expected.json`.
+**Try it:** open `trading-statement-fy26.pdf` (20 pages, 240 trades) and ask *"What is the total gain or loss?"*.
+The correct figures are in `public/samples/trading-statement-fy26.expected.json`.
+
+### Sample files for demos and testing
+
+`public/samples` has a made-up file in every supported format, each with its known answers in
+`<name>.expected.json`:
+
+| File | Format | Pre-loaded on |
+|---|---|---|
+| `trading-statement-fy26.pdf` | PDF, 20 pages | ticket *Capital gain/loss on FY 2025-26 share portfolio* |
+| `sales-register-5pages.pdf` | PDF, 5 pages | engagement *Tax audit FY 2025-26* |
+| `invoice-apex-small.pdf` | PDF, 1 page | engagement *GST annual return FY 2025-26* |
+| `purchase-register-q2.xlsx` | Excel | ticket *Reply working for GST notice (ASMT-10)* |
+| `bank-statement-oct26.csv` | CSV | engagement *Statutory audit support* |
+| `engagement-letter-metro.docx` | Word | engagement *ROC annual filing* |
+| `client-call-notes.txt` | Text | engagement *GST annual return FY 2025-26* |
+
+- **Already read.** Every copy of FirmFlow, the hosted demo included, starts with these attached where the table
+  says, already read, so the documents and their questions can be shown at once. The figures are what the local
+  model read from them (`lib/sample-docs.json`, made by `scripts/export-sample-docs.mjs`).
+- **Use a sample** sits next to every upload (the document assistant, engagement documents, ticket files and the
+  agent's Attach PDF). It uploads the chosen sample through the normal upload, or downloads it.
+- **On the hosted demo** there is no local model, so a sample uploaded there comes in already read (recognised by
+  its SHA-256), and questions about the samples are answered by Gemini. Only the samples take that path: they're
+  made-up data. Any other file still needs FirmFlow on the office PC.
+- To change the samples: edit the generators in `scripts/`, run `npm run samples`, upload the new files on a PC
+  with the local model, then run `node scripts/export-sample-docs.mjs`.
 
 ### Switching the AI engine (optional)
 
@@ -257,7 +283,7 @@ lib/firmdb.ts               stand-in for the firm's database (demo, read-only)
 lib/schema-v4.ts            tables for rules, forms, stages, billing and the agent
 lib/schema-v2.ts            newer tables and one-time upgrades of an existing database
 ..\FirmFlow-data\          database and uploads (created at runtime, outside the project; FIRMFLOW_DATA_DIR overrides)
-samples/                    test document with known answers
+public/samples/             sample files in every format, with known answers (lib/sample-files.ts lists them)
 scripts/                    reset and sample generators
 ```
 

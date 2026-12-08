@@ -213,7 +213,12 @@ async function modelRead(docId: number, pageNo: number, text: string): Promise<R
  */
 function matchPrintedSubtotal(text: string, rows: Row[]): Row[] | null {
   const items = rows.filter((r) => r.kind === "line_item");
-  const totals = rows.filter((r) => r.kind === "subtotal" || r.kind === "total").map((r) => r.amount);
+  let totals = rows.filter((r) => r.kind === "subtotal" || r.kind === "total").map((r) => r.amount);
+  // The model sometimes leaves out the page's own total; then use any printed "total" line with one figure.
+  if (!totals.length)
+    totals = splitLines(text)
+      .filter((l) => /total/i.test(l.text) && l.nums.length === 1)
+      .map((l) => l.nums[0].value);
   if (items.length < 2 || !totals.length) return null;
   const near = (a: number, b: number) => Math.abs(a - b) < 0.011;
   const sum = (xs: number[]) => Math.round(xs.reduce((a, b) => a + b, 0) * 100) / 100;

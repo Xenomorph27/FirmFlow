@@ -1,7 +1,7 @@
 import { api, badRequest, jsonBody, str, id, HttpError } from "@/lib/http";
 import { getDocument } from "@/lib/documents";
 import { answerQuestion } from "@/lib/docs/answer";
-import { AiUnavailable } from "@/lib/ai/provider";
+import { AiUnavailable, localModelHere, withGemini } from "@/lib/ai/provider";
 import { kickIndexer } from "@/lib/docs/indexer";
 import { db, now } from "@/lib/db";
 
@@ -25,7 +25,9 @@ export const POST = api<Ctx>(async (req, user, { params }) => {
   const question = str((await jsonBody(req)).question, "Question", { max: 1000 });
   let result;
   try {
-    result = await answerQuestion(doc.id, question);
+    // The hosted demo has no local model; the built-in sample files (made-up data) are answered by Gemini there.
+    const ask = () => answerQuestion(doc.id, question);
+    result = doc.sample && !localModelHere() ? await withGemini(ask) : await ask();
   } catch (e) {
     if (e instanceof AiUnavailable) throw new HttpError(503, e.message);
     throw e;

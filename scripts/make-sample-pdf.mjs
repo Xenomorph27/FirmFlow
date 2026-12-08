@@ -1,4 +1,4 @@
-// Builds samples/trading-statement-fy26.pdf: a sample 20-page equity P&L
+// Builds public/samples/trading-statement-fy26.pdf: a sample 20-page equity P&L
 // statement with a known overall result, for testing the document assistant.
 // Run: npm run sample
 import fs from "node:fs";
@@ -15,6 +15,9 @@ const rand = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 21474836
 const fmt = (n) => n.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 const doc = await PDFDocument.create();
+// Fixed dates, so every run gives the same bytes (the app recognises its sample files by their SHA-256).
+doc.setCreationDate(new Date("2026-10-02T00:00:00Z"));
+doc.setModificationDate(new Date("2026-10-02T00:00:00Z"));
 const font = await doc.embedFont(StandardFonts.Helvetica);
 const bold = await doc.embedFont(StandardFonts.HelveticaBold);
 
@@ -60,10 +63,10 @@ for (let p = 1; p <= PAGES; p++) {
 }
 
 const r2 = (n) => Math.round(n * 100) / 100;
-fs.mkdirSync(new URL("../samples/", import.meta.url), { recursive: true });
-fs.writeFileSync(new URL("../samples/trading-statement-fy26.pdf", import.meta.url), await doc.save());
+fs.mkdirSync(new URL("../public/samples/", import.meta.url), { recursive: true });
+fs.writeFileSync(new URL("../public/samples/trading-statement-fy26.pdf", import.meta.url), await doc.save());
 const expected = {
-  file: "samples/trading-statement-fy26.pdf",
+  file: "public/samples/trading-statement-fy26.pdf",
   pages: PAGES,
   trade_rows: rows,
   total_net_pl: r2(totalPL),
@@ -72,5 +75,5 @@ const expected = {
   total_charges: r2(totalCharges),
   net_after_charges: r2(totalPL - totalCharges),
 };
-fs.writeFileSync(new URL("../samples/trading-statement-fy26.expected.json", import.meta.url), JSON.stringify(expected, null, 2) + "\n");
+fs.writeFileSync(new URL("../public/samples/trading-statement-fy26.expected.json", import.meta.url), JSON.stringify(expected, null, 2) + "\n");
 console.log(expected);

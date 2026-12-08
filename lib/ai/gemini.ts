@@ -92,6 +92,12 @@ export async function generate(system: string, contents: Content[], tools: Funct
   });
 }
 
+/** One call with no tools, answered as plain text. */
+export async function generateText(system: string, contents: Content[]): Promise<string> {
+  const reply = await post({ systemInstruction: { parts: [{ text: system }] }, contents, generationConfig: { temperature: 0.2 } });
+  return reply.parts.filter((p) => p.text && !p.thought).map((p) => p.text).join("").trim();
+}
+
 /** One call with no tools, answered as JSON matching the schema. */
 export async function generateJson<T>(system: string, contents: Content[], schema: Record<string, unknown>): Promise<T> {
   const reply = await post({

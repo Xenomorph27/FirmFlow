@@ -128,8 +128,13 @@ async function calculate(docId: number, question: string, plan: Plan, items: Ite
   const asksLoss = /\b(loss|losses|losing|loss-making)\b/i.test(question);
   const asksGain = /\b(gain|gains|profit|profits|profitable|winning)\b/i.test(question);
   const plural = /\b(losses|gains|profits)\b/i.test(question) && !/\b(net|overall)\b/i.test(question);
-  const side: "losses" | "gains" | null =
-    asksLoss !== asksGain && (op0 !== "sum" || plural) ? (asksLoss ? "losses" : "gains") : null;
+  // Bank-style wording names one side on its own: deposits/credits in, withdrawals/debits out.
+  const asksIn = /\b(deposits?|deposited|credits|credited|receipts|inflows?)\b/i.test(question);
+  const asksOut = /\b(withdrawals?|withdrawn|debits|debited|outflows?)\b/i.test(question);
+  const flow = asksIn !== asksOut && !/\bnet\b/i.test(question) ? (asksIn ? "money in" : "money out") : null;
+  const side: "losses" | "gains" | null = flow
+    ? flow === "money in" ? "gains" : "losses"
+    : asksLoss !== asksGain && (op0 !== "sum" || plural) ? (asksLoss ? "losses" : "gains") : null;
   const rows = items.filter(
     (it) =>
       (kinds.length === 0 || kinds.includes(it.kind)) &&
@@ -171,7 +176,7 @@ async function calculate(docId: number, question: string, plan: Plan, items: Ite
     losses: round2(amounts.filter((a) => a < 0).reduce((a, b) => a + b, 0)),
     kinds,
     keywords: plan.label_keywords,
-    ...(side ? { scope: `${side} only` } : {}),
+    ...(side ? { scope: `${flow ?? side} only` } : {}),
     ...(warning ? { warning } : {}),
     ...(deductRows.length ? { gross: round2(gross), deducted: round2(deducted), deductedKinds: deductKinds } : {}),
   };

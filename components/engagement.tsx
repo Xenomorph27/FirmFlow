@@ -8,6 +8,7 @@ import { TASK_STATUS, daysUntil, fmtDate, fmtTime, inr, today, ROLE_LABEL } from
 import type { DocumentRow } from "@/lib/documents";
 import type { Task } from "@/lib/access";
 import { Avatar, Badge, Card, CardTitle, Empty, buttonClass, inputClass } from "./ui";
+import { SamplePicker } from "./SamplePicker";
 
 /** Runs an API call, refreshes the server-rendered page, and tracks busy/error state. */
 function useAction() {
@@ -465,34 +466,38 @@ export function DocumentsPanel({ engagementId, initial }: { engagementId: number
     return () => clearInterval(t);
   }, [indexing, engagementId]);
 
+  const upload = (file: File) =>
+    run(async () => {
+      const fd = new FormData();
+      fd.append("file", file);
+      fd.append("engagementId", String(engagementId));
+      await call("/api/documents", "POST", fd);
+      const { documents } = await call<{ documents: DocumentRow[] }>(`/api/documents?engagement=${engagementId}`, "GET");
+      setDocs(documents);
+    });
+
   return (
     <Card>
       <CardTitle
         aside={
-          <>
+          <div className="flex items-center">
             <input
               ref={fileRef}
               type="file"
               accept=".pdf,.xlsx,.docx,.csv,.txt,.md"
               className="hidden"
-              onChange={async (ev) => {
+              onChange={(ev) => {
                 const file = ev.target.files?.[0];
                 ev.target.value = "";
-                if (!file) return;
-                const fd = new FormData();
-                fd.append("file", file);
-                fd.append("engagementId", String(engagementId));
-                await run(async () => {
-                  await call("/api/documents", "POST", fd);
-                  const { documents } = await call<{ documents: DocumentRow[] }>(`/api/documents?engagement=${engagementId}`, "GET");
-                  setDocs(documents);
-                });
+                if (file) upload(file);
               }}
             />
+            <SamplePicker label="Use a sample" disabled={busy} onPick={upload} />
+            <span className="mx-2 text-slate-300" aria-hidden>·</span>
             <button disabled={busy} onClick={() => fileRef.current?.click()} className="text-sm font-semibold text-indigo-700 hover:underline">
               {busy ? "Uploading…" : "+ Upload document"}
             </button>
-          </>
+          </div>
         }
       >
         Documents

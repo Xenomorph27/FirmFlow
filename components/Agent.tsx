@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { call } from "@/lib/client";
 import type { AgentAction, AgentMessage } from "@/lib/agent";
 import { buttonClass, inputClass } from "./ui";
+import { SamplePicker, sampleQuestions } from "./SamplePicker";
 
 const SUGGESTIONS = [
   "What's overdue, and what falls due in the next two weeks?",
@@ -155,10 +156,16 @@ export function Agent({ initial, configured, model, compact = false }: { initial
         )}
       </div>
 
-      <p className="border-b border-slate-100 bg-indigo-50/60 px-5 py-2.5 text-xs leading-relaxed text-indigo-950">
+      <div className="border-b border-slate-100 bg-indigo-50/60 px-5 py-2.5 text-xs leading-relaxed text-indigo-950">
         <b>For testing:</b> attach a PDF and ask questions about it. Once the firm&apos;s database is integrated, any question, task or
-        function on that database can be done from this assistant.
-      </p>
+        function on that database can be done from this assistant.{" "}
+        {configured && (
+          <>
+            No PDF handy?{" "}
+            <SamplePicker pdfOnly align="left" label="Use a sample PDF" disabled={attaching || busy} onPick={attach} />
+          </>
+        )}
+      </div>
 
       <div ref={box} className={`${compact ? "min-h-0 flex-1" : "max-h-[62vh] min-h-72"} space-y-4 overflow-y-auto px-5 py-5`} aria-live="polite">
         {pdf && !pending && !messages.some((m) => m.pdf === pdf.name) && (
@@ -167,7 +174,7 @@ export function Agent({ initial, configured, model, compact = false }: { initial
               Ask about <b>{pdf.name}</b>. For example:
             </p>
             <div className="flex flex-wrap gap-2">
-              {PDF_SUGGESTIONS.map((sug) => (
+              {(sampleQuestions(pdf.name).length ? [...sampleQuestions(pdf.name), PDF_SUGGESTIONS[0]] : PDF_SUGGESTIONS).map((sug) => (
                 <button
                   key={sug}
                   onClick={() => send(sug)}

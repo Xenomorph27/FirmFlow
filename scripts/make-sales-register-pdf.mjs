@@ -1,4 +1,4 @@
-// Builds samples/sales-register-5pages.pdf: a sample 5-page sales register with known answers.
+// Builds public/samples/sales-register-5pages.pdf: a sample 5-page sales register with known answers.
 import fs from "node:fs";
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 
@@ -10,6 +10,9 @@ const rand = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 21474836
 const fmt = (n) => n.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 const doc = await PDFDocument.create();
+// Fixed dates, so every run gives the same bytes (the app recognises its sample files by their SHA-256).
+doc.setCreationDate(new Date("2026-10-02T00:00:00Z"));
+doc.setModificationDate(new Date("2026-10-02T00:00:00Z"));
 const f = await doc.embedFont(StandardFonts.Helvetica);
 const b = await doc.embedFont(StandardFonts.HelveticaBold);
 let grand = 0, bills = 0, biggest = { amount: 0 }, byCustomer = {};
@@ -41,7 +44,7 @@ for (let p = 1; p <= PAGES; p++) {
     t("Prepared by: Sunita Rao (Accounts)   Checked by: Vikram Joshi, CFO", 40, 738 - ROWS * 18 - 58);
   }
 }
-fs.writeFileSync(new URL("../samples/sales-register-5pages.pdf", import.meta.url), await doc.save());
+fs.writeFileSync(new URL("../public/samples/sales-register-5pages.pdf", import.meta.url), await doc.save());
 const answers = { pages: PAGES, bills, total_sales: grand, biggest_bill: biggest, sales_by_customer: byCustomer };
-fs.writeFileSync(new URL("../samples/sales-register-5pages.expected.json", import.meta.url), JSON.stringify(answers, null, 2) + "\n");
+fs.writeFileSync(new URL("../public/samples/sales-register-5pages.expected.json", import.meta.url), JSON.stringify(answers, null, 2) + "\n");
 console.log(JSON.stringify(answers, null, 1));

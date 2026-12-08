@@ -1,0 +1,17 @@
+CLIENT CALL NOTES - Apex Logistics Ltd
+Date: 18 November 2026   Duration: 35 minutes
+Attendees: Accounts head (client), engagement manager, article assistant
+
+1. GSTR-9 for FY 2025-26
+   - Client confirmed the books are closed. Turnover as per books: Rs. 4,82,60,000.
+   - Turnover as per GSTR-1 filed: Rs. 4,79,85,000. Difference of Rs. 2,75,000 is two credit notes issued in April 2026 for March sales.
+   - ITC as per books Rs. 61,40,500; as per GSTR-2B Rs. 60,92,300. Difference Rs. 48,200 to be traced invoice by invoice.
+
+2. Pending from the client
+   - Credit note copies for the two April 2026 notes, by 25 November 2026.
+   - Purchase register for Q2 in Excel (already shared on 15 November).
+   - Confirmation of the e-way bill count for October.
+
+3. Next steps
+   - Draft GSTR-9 reconciliation to be shared by 2 December 2026.
+   - Filing target: 15 December 2026, well ahead of the 31 December due date.

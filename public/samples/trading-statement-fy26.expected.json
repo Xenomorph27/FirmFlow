@@ -1,5 +1,5 @@
 {
-  "file": "samples/trading-statement-fy26.pdf",
+  "file": "public/samples/trading-statement-fy26.pdf",
   "pages": 20,
   "trade_rows": 240,
   "total_net_pl": 258992.38,

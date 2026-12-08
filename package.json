@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "next dev -p 3100",
     "reset": "node scripts/reset.mjs",
-    "sample": "node scripts/make-sample-pdf.mjs",
+    "samples": "node scripts/make-sample-pdf.mjs && node scripts/make-sales-register-pdf.mjs && node scripts/make-invoice-pdf.mjs && node scripts/make-office-samples.mjs",
     "build": "next build",
     "start": "next start -p 3100",
     "lint": "eslint"
