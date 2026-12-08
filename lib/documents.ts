@@ -83,18 +83,20 @@ export async function saveUpload(user: User, file: File, engagementId: number | 
   if (file.size > MAX_UPLOAD_BYTES) throw badRequest("Files can be up to 25 MB.");
 
   const bytes = Buffer.from(await file.arrayBuffer());
-  let parsed;
-  try {
-    parsed = await parseFile(bytes, file.name);
-  } catch (e) {
-    if (e instanceof UnsupportedFile) throw badRequest(e.message);
-    throw badRequest("This file couldn't be read.");
-  }
-
   // A built-in sample file is recognised by its bytes. Where no local model can read it (the hosted demo),
-  // it comes in already read, so the demo works end to end; anywhere else the model reads it like any file.
+  // it comes in already read, without parsing, so the demo works end to end; anywhere else the model
+  // reads it like any file.
   const sample = sampleForBytes(bytes);
   const preRead = sample && !localModelHere() ? sample : null;
+  let parsed: { kind: string; pages: string[] };
+  if (preRead) parsed = { kind: preRead.kind, pages: preRead.pages.map((p) => p.text) };
+  else
+    try {
+      parsed = await parseFile(bytes, file.name);
+    } catch (e) {
+      if (e instanceof UnsupportedFile) throw badRequest(e.message);
+      throw badRequest("This file couldn't be read.");
+    }
 
   const ext = path.extname(file.name).toLowerCase().replace(/[^.a-z0-9]/g, "");
   const storedName = `${randomUUID()}${ext}`;
@@ -113,7 +115,7 @@ export async function saveUpload(user: User, file: File, engagementId: number | 
           file.name.slice(0, 200),
           storedName,
           parsed.kind,
-          preRead ? preRead.pages.length : parsed.pages.length,
+          parsed.pages.length,
           preRead ? "ready" : "queued",
           sample ? 1 : 0,
           now(),

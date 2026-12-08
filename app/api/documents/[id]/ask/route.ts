@@ -5,6 +5,9 @@ import { AiUnavailable, localModelHere, withGemini } from "@/lib/ai/provider";
 import { kickIndexer } from "@/lib/docs/indexer";
 import { db, now } from "@/lib/db";
 
+// Planning and writing an answer are two model calls; on the hosted demo both go to Gemini.
+export const maxDuration = 120;
+
 type Ctx = { params: Promise<{ id: string }> };
 
 /** This user's conversation about the document. */
