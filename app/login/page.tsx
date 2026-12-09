@@ -2,7 +2,7 @@ import Image from "next/image";
 import { redirect } from "next/navigation";
 import { currentUser } from "@/lib/auth";
 import { MAIN_ACCOUNTS } from "@/lib/roster";
-import { db, DEMO_PASSWORD_SET, HOSTED, SEED_PASSWORD } from "@/lib/db";
+import { db, DEMO_PASSWORD_SET, HOSTED, ONE_CLICK, SEED_PASSWORD } from "@/lib/db";
 import { LoginForm } from "@/components/LoginForm";
 import { ROLE_LABEL } from "@/lib/format";
 
@@ -10,8 +10,9 @@ export const metadata = { title: "Sign in" };
 
 export default async function LoginPage() {
   if (await currentUser()) redirect("/");
-  // Seeded demo accounts, shown as one-click shortcuts. Only the local copy fills in the password; the hosted
-  // copy's password is a secret set in Vercel and never sent to the browser.
+  // Seeded demo accounts. With ONE_CLICK a card signs straight in (the server checks the account is one of these);
+  // otherwise it fills the form, and only the local copy fills in the password: the hosted copy's password is a
+  // secret set in Vercel and never sent to the browser.
   // Only the five main accounts; everyone else on the team signs in with their own email.
   const demo = db()
     .prepare(`SELECT name, email, role FROM users WHERE active = 1 AND email IN (${MAIN_ACCOUNTS.map(() => "?").join(",")}) ORDER BY id`)
@@ -49,6 +50,7 @@ export default async function LoginPage() {
           demo={demo.map((d) => ({ ...d, roleLabel: ROLE_LABEL[d.role] }))}
           demoPassword={HOSTED ? undefined : SEED_PASSWORD}
           signInOff={HOSTED && !DEMO_PASSWORD_SET}
+          oneClick={ONE_CLICK}
         />
       </div>
     </div>

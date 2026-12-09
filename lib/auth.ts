@@ -2,7 +2,8 @@ import "server-only";
 import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { db, HOSTED, now, SEED_PASSWORD } from "./db";
+import { db, HOSTED, now, ONE_CLICK, SEED_PASSWORD } from "./db";
+import { MAIN_ACCOUNTS } from "./roster";
 import { verifyPassword } from "./password";
 import { ensureDemoContent } from "./demo";
 import { ensureSampleDocs } from "./samples";
@@ -52,6 +53,14 @@ export function checkLogin(email: string, password: string): User | null {
     .get(email.trim().toLowerCase()) as (User & { password_hash: string }) | undefined;
   if (!row || !verifyPassword(password, row.password_hash)) return null;
   return toUser(row);
+}
+
+/** One-click sign-in: the user for one of the demo accounts on the sign-in page, or null when that's switched off. */
+export function demoLogin(email: string): User | null {
+  const e = email.trim().toLowerCase();
+  if (!ONE_CLICK || !MAIN_ACCOUNTS.includes(e)) return null;
+  const row = db().prepare("SELECT * FROM users WHERE email = ? AND active = 1").get(e) as User | undefined;
+  return row ? toUser(row) : null;
 }
 
 /** Creates a session and sets the cookie. Call from a Route Handler. */

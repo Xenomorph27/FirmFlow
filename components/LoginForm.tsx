@@ -8,13 +8,42 @@ import SpotlightCard from "./reactbits/SpotlightCard";
 
 type Demo = { name: string; email: string; role: string; roleLabel: string };
 
-/** demoPassword is only passed on the local copy; hosted, the shortcuts fill in the email alone. */
-export function LoginForm({ demo, demoPassword, signInOff }: { demo: Demo[]; demoPassword?: string; signInOff?: boolean }) {
+/**
+ * oneClick: the demo account cards sign straight in. Otherwise they fill the form: email and password on the
+ * local copy (demoPassword), the email alone on the hosted one.
+ */
+export function LoginForm({
+  demo,
+  demoPassword,
+  signInOff,
+  oneClick,
+}: {
+  demo: Demo[];
+  demoPassword?: string;
+  signInOff?: boolean;
+  oneClick?: boolean;
+}) {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [signingInAs, setSigningInAs] = useState("");
+
+  async function signInAs(d: Demo) {
+    setBusy(true);
+    setSigningInAs(d.email);
+    setError("");
+    try {
+      await call("/api/auth/demo", "POST", { email: d.email });
+      router.push("/");
+      router.refresh();
+    } catch (err) {
+      setError((err as Error).message);
+      setBusy(false);
+      setSigningInAs("");
+    }
+  }
 
   async function signIn(e: FormEvent) {
     e.preventDefault();
@@ -79,20 +108,29 @@ export function LoginForm({ demo, demoPassword, signInOff }: { demo: Demo[]; dem
               <button
                 key={d.email}
                 type="button"
+                disabled={busy}
+                aria-label={oneClick ? `Sign in as ${d.name}, ${d.roleLabel}` : undefined}
                 onClick={() => {
+                  if (oneClick) return void signInAs(d);
                   setEmail(d.email);
                   if (demoPassword) setPassword(demoPassword);
                   setError("");
                 }}
-                className="rounded-xl border border-slate-200 px-3.5 py-2.5 text-left transition hover:border-indigo-300 hover:bg-indigo-50/50"
+                className="rounded-xl border border-slate-200 px-3.5 py-2.5 text-left transition hover:border-indigo-300 hover:bg-indigo-50/50 disabled:cursor-wait disabled:opacity-60"
               >
                 <span className="block text-sm font-bold">{d.name}</span>
-                <span className="block font-mono text-[11px] uppercase tracking-wider text-indigo-700">{d.roleLabel}</span>
+                <span className="block font-mono text-[11px] uppercase tracking-wider text-indigo-700">
+                  {signingInAs === d.email ? "Signing in…" : d.roleLabel}
+                </span>
               </button>
             ))}
           </div>
           <p className="mt-3 text-xs text-slate-500">
-            {demoPassword ? "Click an account to fill the form, then Sign in." : "Click an account to fill in its email, then enter the demo password."}
+            {oneClick
+              ? "Click an account to sign in. No password needed on this demo."
+              : demoPassword
+                ? "Click an account to fill the form, then Sign in."
+                : "Click an account to fill in its email, then enter the demo password."}
           </p>
         </div>
       )}

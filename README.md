@@ -37,8 +37,9 @@ The rest of the team (Niranjan Gupta, Aakash Prajapati, Gautam Dabhi, Hitesh Cha
 Upmanyu, Navin Panwar, Hemant Suthar) sign in with `firstname@firmflow.local`. Arpit Parikh, Mohammad Ubaid and
 Sambhav Raichandani are listed but not active (outside the firm). The full list, with titles, is `lib/roster.ts`.
 
-All seeded accounts share the demo password set as `SEED_PASSWORD` in `lib/db.ts`; the sign-in page's
-account shortcuts fill it in for you. Add more people from **Team and roles** in the avatar menu (top right).
+All seeded accounts share the demo password set as `SEED_PASSWORD` in `lib/db.ts`. For demos, the seven account
+cards on the sign-in page sign straight in with one click and no password (set `FIRMFLOW_ONE_CLICK=off` to turn
+that off); everyone else on the team signs in with their email and the password. Add more people from **Team and roles** in the avatar menu (top right).
 
 Make sure the **Ollama app is running** before using the assistant; the assistant page shows a green
 status when it can reach the model.
@@ -69,6 +70,7 @@ Set these in the Vercel project (Settings → Environment Variables), then redep
 | Variable | Needed | What it does |
 |---|---|---|
 | `FIRMFLOW_DEMO_PASSWORD` | Yes | Password for the seeded accounts on the hosted copy. The default one is public in this repo, so the hosted copy refuses it; until this is set, nobody can sign in. |
+| `FIRMFLOW_ONE_CLICK` | Optional | One-click sign-in from the seven demo account cards is on by default: anyone with the link can open the demo as any of them, administrators included. Set to `off` to make everyone type the password. |
 | `GEMINI_API_KEY` | Optional | Turns on the AI Assistant's firm-data side. Anyone who can sign in can spend it. |
 
 **Team chat on the hosted copy:** each server instance has its own database, so two people can land on different

@@ -261,6 +261,12 @@ export function tx<T>(fn: () => T): T {
  * that (the default is public in the repo), and without it gets a random password nobody knows.
  */
 export const DEMO_PASSWORD_SET = Boolean(process.env.FIRMFLOW_DEMO_PASSWORD);
+/**
+ * One-click sign-in: the demo account cards on the sign-in page sign straight in, with no password typed.
+ * On by default for demos; set FIRMFLOW_ONE_CLICK=off to make everyone type the password again.
+ * The hosted copy also needs FIRMFLOW_DEMO_PASSWORD, which signs the session cookies.
+ */
+export const ONE_CLICK = process.env.FIRMFLOW_ONE_CLICK !== "off" && (!HOSTED || DEMO_PASSWORD_SET);
 export const SEED_PASSWORD =
   process.env.FIRMFLOW_DEMO_PASSWORD || (HOSTED ? randomBytes(24).toString("base64url") : "firmflow-demo");
 
