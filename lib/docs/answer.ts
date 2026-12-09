@@ -132,6 +132,9 @@ async function calculate(docId: number, question: string, plan: Plan, items: Ite
   const asksIn = /\b(deposits?|deposited|credits|credited|receipts|inflows?)\b/i.test(question);
   const asksOut = /\b(withdrawals?|withdrawn|debits|debited|outflows?)\b/i.test(question);
   const flow = asksIn !== asksOut && !/\bnet\b/i.test(question) ? (asksIn ? "money in" : "money out") : null;
+  // The side already picks those rows; "deposits" as a label word would match nothing (narrations say "NEFT from").
+  const FLOW_WORD = /^(deposits?|deposited|credits?|credited|receipts?|inflows?|withdrawals?|withdrawn|debits?|debited|outflows?)$/i;
+  if (flow) plan.label_keywords = plan.label_keywords.filter((w) => !FLOW_WORD.test(w.trim()));
   const side: "losses" | "gains" | null = flow
     ? flow === "money in" ? "gains" : "losses"
     : asksLoss !== asksGain && (op0 !== "sum" || plural) ? (asksLoss ? "losses" : "gains") : null;
